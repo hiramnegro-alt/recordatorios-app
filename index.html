@@ -2,2627 +2,1187 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <!-- Viewport y soporte de safe-area para iPhone / iOS -->
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="theme-color" content="#f8fafc" />
-  <title>Recordatorios y Tarjetas — Control Personal</title>
-
-  <!-- Fuente Inter -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
-          },
-          colors: {
-            brand: {
-              50: '#eef2ff',
-              100: '#e0e7ff',
-              500: '#6366f1',
-              600: '#4f46e5',
-              700: '#4338ca',
-              900: '#312e81',
-            }
-          },
-          boxShadow: {
-            'card': '0 2px 12px -2px rgba(15, 23, 42, 0.06), 0 1px 3px -1px rgba(15, 23, 42, 0.04)',
-            'float': '0 10px 25px -5px rgba(15, 23, 42, 0.14)',
-          }
-        }
-      }
-    };
-  </script>
-
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Recordatorios, Recibos y Tarjetas (MSI 12m)</title>
   <style>
-    /* Ajustes específicos para iPhone (Chrome/Safari en iOS) y prevención de scroll horizontal */
-    html, body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background-color: #f8fafc;
-      color: #0f172a;
-      max-width: 100vw;
-      overflow-x: hidden;
-      -webkit-tap-highlight-color: transparent;
-      -webkit-text-size-adjust: 100%;
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #273549;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --border: rgba(148, 163, 184, 0.18);
+      --radius: 14px;
     }
 
-    /* Evita zoom automático en inputs en iOS manteniendo >= 16px */
-    input, select, textarea {
-      font-size: 16px !important;
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding-bottom: 48px;
     }
 
-    .safe-top {
-      padding-top: max(0.75rem, env(safe-area-inset-top));
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px 10px;
     }
 
-    .safe-bottom-nav {
-      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
     }
 
-    .safe-bottom-content {
-      padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
     }
 
-    /* Ocultar barra de scroll en contenedores horizontales secundarios si los hubiera */
-    .no-scrollbar::-webkit-scrollbar {
-      display: none;
+    .date-badge {
+      font-size: 0.82rem;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.3);
     }
-    .no-scrollbar {
-      -ms-overflow-style: none;
+
+    nav.tabs {
+      display: flex;
+      gap: 6px;
+      margin-top: 10px;
+      overflow-x: auto;
+      padding-bottom: 2px;
       scrollbar-width: none;
     }
+
+    nav.tabs::-webkit-scrollbar { display: none; }
+
+    .tab-btn {
+      flex: 0 0 auto;
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #062033;
+      border-color: var(--accent);
+    }
+
+    main {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .card h2, .card h3 {
+      margin: 0 0 10px;
+      font-size: 1rem;
+    }
+
+    .grid-2, .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 10px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.92rem;
+    }
+
+    textarea {
+      min-height: 110px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #062033;
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 0.78rem;
+    }
+
+    .item {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
+    }
+
+    .item.done { opacity: 0.62; }
+    .item-title { font-weight: 700; font-size: 0.95rem; }
+    .item-sub { font-size: 0.82rem; color: var(--muted); margin-top: 3px; }
+    .item-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .kpi {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    .kpi-label { font-size: 0.75rem; color: var(--muted); }
+    .kpi-val { font-size: 1.05rem; font-weight: 700; margin-top: 2px; color: var(--accent); }
+
+    .pill {
+      display: inline-block;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      margin-top: 6px;
+    }
+
+    .pill-ok { background: rgba(34, 197, 94, 0.18); color: #86efac; }
+    .pill-warn { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+    .pill-danger { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+    .pill-info { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; }
+
+    .day-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .day-bar input[type="date"] {
+      width: auto;
+      min-width: 170px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+      min-width: 520px;
+    }
+
+    th, td {
+      padding: 9px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background: var(--surface-2);
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 0.78rem;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0284c7;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 50;
+    }
+
+    .toast.show { opacity: 1; }
   </style>
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-900">
-
-  <!-- Contenedor principal centrado y fluido -->
-  <div id="app" class="w-full max-w-2xl mx-auto min-h-screen flex flex-col relative">
-
-    <!-- ENCABEZADO SUPERIOR COMPACTO Y TÁCTIL -->
-    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 safe-top">
-      <div class="px-4 py-3 flex items-center justify-between gap-2">
-        <div class="min-w-0">
-          <div class="flex items-center gap-2">
-            <span class="inline-flex items-center justify-center w-7 h-7 rounded-xl bg-indigo-600 text-white font-bold text-sm shadow-sm">
-              R
-            </span>
-            <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">
-              Mi Centro Personal
-            </h1>
-          </div>
-          <p id="header-date-subtitle" class="text-xs text-slate-500 font-medium mt-0.5 truncate">
-            Cargando fecha...
-          </p>
-        </div>
-
-        <!-- Acciones rápidas: Simulador de fecha y Respaldo/Datos -->
-        <div class="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            id="btn-toggle-sim"
-            class="px-2.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-slate-100 active:scale-95 text-slate-700 transition flex items-center gap-1"
-            title="Simular o cambiar fecha activa"
-          >
-            <span>📅</span>
-            <span id="sim-badge-text" class="hidden sm:inline">Fecha</span>
-          </button>
-
-          <button
-            type="button"
-            id="btn-open-data"
-            class="px-2.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-slate-100 active:scale-95 text-slate-700 transition flex items-center gap-1"
-            title="Respaldar, importar o resetear datos"
-          >
-            <span>💾</span>
-            <span class="hidden sm:inline">Datos</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Barra desplegable para simular/probar otra fecha -->
-      <div id="sim-date-panel" class="hidden px-4 py-3 bg-indigo-50/90 border-t border-indigo-100">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div>
-            <p class="text-xs font-bold text-indigo-950">Modo de fecha activa</p>
-            <p class="text-[11px] text-indigo-700">
-              Cambia la fecha para probar alertas, vencimientos y qué tarjeta conviene usar.
-            </p>
-          </div>
-          <div class="flex items-center gap-2">
-            <input
-              type="date"
-              id="input-sim-date"
-              class="px-3 py-2 rounded-xl border border-indigo-200 bg-white text-slate-900 font-medium shadow-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-            <button
-              type="button"
-              id="btn-reset-today"
-              class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-semibold transition shrink-0"
-            >
-              Hoy real
-            </button>
-          </div>
-        </div>
-      </div>
-    </header>
-
-    <!-- BANNER DE NOTIFICACIONES / MENSAJES (SIN alert()) -->
-    <div id="toast-container" class="px-4 pt-2 z-40 hidden">
-      <div id="toast-box" class="rounded-2xl px-4 py-3 text-xs sm:text-sm font-medium shadow-card flex items-center justify-between gap-3 border">
-        <span id="toast-message">Mensaje</span>
-        <button type="button" id="toast-close" class="font-bold opacity-70 hover:opacity-100 px-1">✕</button>
-      </div>
+<body>
+  <header>
+    <div class="header-top">
+      <h1>Recordatorios, Recibos y Tarjetas</h1>
+      <div class="date-badge" id="todayBadge"></div>
     </div>
-
-    <!-- CONTENIDO PRINCIPAL DE PESTAÑAS -->
-    <main id="main-content" class="flex-1 px-4 pt-4 safe-bottom-content space-y-4">
-      <!-- Renderizado dinámico vía JS -->
-    </main>
-
-    <!-- NAVEGACIÓN INFERIOR TIPO APP NATIVA PARA IPHONE -->
-    <nav
-      aria-label="Navegación principal"
-      class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/90 safe-bottom-nav"
-    >
-      <div class="max-w-2xl mx-auto grid grid-cols-5 gap-0.5 px-1.5 pt-1.5">
-        <button
-          type="button"
-          data-tab="inicio"
-          class="nav-tab flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl text-slate-500 hover:text-slate-800 transition min-h-[52px]"
-        >
-          <span class="text-lg leading-none mb-1">⚡</span>
-          <span class="text-[11px] font-semibold leading-tight">Hoy</span>
-        </button>
-
-        <button
-          type="button"
-          data-tab="dia"
-          class="nav-tab flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl text-slate-500 hover:text-slate-800 transition min-h-[52px]"
-        >
-          <span class="text-lg leading-none mb-1">🗓️</span>
-          <span class="text-[11px] font-semibold leading-tight">Por día</span>
-        </button>
-
-        <button
-          type="button"
-          data-tab="tareas"
-          class="nav-tab flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl text-slate-500 hover:text-slate-800 transition min-h-[52px]"
-        >
-          <span class="text-lg leading-none mb-1">🏡</span>
-          <span class="text-[11px] font-semibold leading-tight">Casa</span>
-        </button>
-
-        <button
-          type="button"
-          data-tab="pagos"
-          class="nav-tab flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl text-slate-500 hover:text-slate-800 transition min-h-[52px]"
-        >
-          <span class="text-lg leading-none mb-1">🧾</span>
-          <span class="text-[11px] font-semibold leading-tight">Pagos</span>
-        </button>
-
-        <button
-          type="button"
-          data-tab="tarjetas"
-          class="nav-tab flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl text-slate-500 hover:text-slate-800 transition min-h-[52px]"
-        >
-          <span class="text-lg leading-none mb-1">💳</span>
-          <span class="text-[11px] font-semibold leading-tight">Tarjetas</span>
-        </button>
-      </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="dia">Por día</button>
+      <button class="tab-btn" data-tab="casa">Casa</button>
+      <button class="tab-btn" data-tab="pagos">Recibos y deudas</button>
+      <button class="tab-btn" data-tab="tarjetas">Tarjetas y MSI</button>
+      <button class="tab-btn" data-tab="respaldo">Respaldo</button>
     </nav>
+  </header>
 
-    <!-- MODAL / PANEL DE RESPALDO, IMPORTACIÓN Y DATOS -->
-    <div id="data-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-float border border-slate-200 p-5 space-y-4 max-h-[90vh] overflow-y-auto">
-        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-          <div>
-            <h2 class="text-base font-bold text-slate-900">Respaldo y Almacenamiento Local</h2>
-            <p class="text-xs text-slate-500">Guardado automático en este iPhone (localStorage)</p>
+  <main>
+    <!-- PESTAÑA POR DÍA -->
+    <section id="panel-dia" class="panel active">
+      <div class="card">
+        <h2>Recordatorios por día</h2>
+        <div class="day-bar">
+          <label for="selectedDate" style="margin:0;">Ver fecha:</label>
+          <input type="date" id="selectedDate" />
+          <button class="btn-secondary btn-sm" id="btnGoToday">Ir a hoy</button>
+        </div>
+        <div class="item-sub" id="selectedDateSummary"></div>
+      </div>
+
+      <div class="card">
+        <h3>Agenda y recordatorios para esta fecha</h3>
+        <div id="dayRemindersList"></div>
+      </div>
+
+      <div class="card">
+        <h3>Estado de tarjetas en esta fecha</h3>
+        <div id="dayCardsList"></div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA CASA -->
+    <section id="panel-casa" class="panel">
+      <div class="card">
+        <h2>Nueva tarea o recordatorio de casa</h2>
+        <form id="formCasa">
+          <div class="grid-2">
+            <div>
+              <label for="casaTitulo">Tarea / Recordatorio</label>
+              <input id="casaTitulo" required placeholder="Ej. Lavar ropa, sacar basura, comprar gas" />
+            </div>
+            <div>
+              <label for="casaFecha">Fecha</label>
+              <input id="casaFecha" type="date" required />
+            </div>
+            <div>
+              <label for="casaFreq">Frecuencia</label>
+              <select id="casaFreq">
+                <option value="una-vez">Una sola vez</option>
+                <option value="diaria">Diaria</option>
+                <option value="semanal">Semanal (mismo día de semana)</option>
+                <option value="mensual">Mensual (mismo día del mes)</option>
+              </select>
+            </div>
+            <div>
+              <label for="casaNota">Nota (opcional)</label>
+              <input id="casaNota" placeholder="Ej. Revisar detergente" />
+            </div>
           </div>
-          <button
-            type="button"
-            id="btn-close-data"
-            class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 font-bold"
-          >
-            ✕
-          </button>
-        </div>
-
-        <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200/70 text-xs text-slate-600 space-y-1">
-          <p class="font-semibold text-slate-800">Estado de persistencia:</p>
-          <p id="storage-stats-text">Calculando registros...</p>
-          <p class="text-[11px] text-slate-500">
-            Tip en iPhone: Si borras datos del sitio en Chrome o cambias de dispositivo, usa "Exportar JSON" para conservar tu respaldo.
-          </p>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            id="btn-export-json"
-            class="w-full py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2"
-          >
-            <span>⬇️</span>
-            <span>Exportar JSON</span>
-          </button>
-
-          <label
-            for="input-import-json"
-            class="w-full py-3 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-[0.99] text-slate-800 text-sm font-semibold border border-slate-200 transition flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <span>⬆️</span>
-            <span>Importar JSON</span>
-          </label>
-          <input type="file" id="input-import-json" accept="application/json,.json" class="hidden" />
-        </div>
-
-        <!-- Área de texto opcional para copiar/pegar JSON en iPhone si se prefiere -->
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between">
-            <label for="json-backup-textarea" class="text-xs font-semibold text-slate-700">
-              Respaldo rápido en texto (copiar o pegar)
-            </label>
-            <button
-              type="button"
-              id="btn-copy-json"
-              class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 px-2 py-1 rounded-lg hover:bg-indigo-50"
-            >
-              Copiar texto
-            </button>
+          <div class="btn-row">
+            <button class="btn-primary" type="submit">Guardar tarea</button>
           </div>
-          <textarea
-            id="json-backup-textarea"
-            rows="4"
-            placeholder="Aquí puedes ver, copiar o pegar un respaldo JSON..."
-            class="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3 text-xs font-mono text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          ></textarea>
-          <button
-            type="button"
-            id="btn-load-textarea-json"
-            class="w-full py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition"
-          >
-            Restaurar desde el cuadro de texto
-          </button>
-        </div>
+        </form>
+      </div>
 
-        <div class="pt-2 border-t border-slate-100 flex flex-col sm:flex-row gap-2">
-          <button
-            type="button"
-            id="btn-seed-demo"
-            class="flex-1 py-2.5 px-3 rounded-2xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-semibold transition"
-          >
-            Cargar datos de ejemplo
-          </button>
-          <button
-            type="button"
-            id="btn-clear-all"
-            class="flex-1 py-2.5 px-3 rounded-2xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition"
-          >
-            Borrar todos los datos
-          </button>
+      <div class="card">
+        <h2>Tareas de la casa</h2>
+        <div id="casaList"></div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA RECIBOS Y DEUDAS -->
+    <section id="panel-pagos" class="panel">
+      <div class="card">
+        <h2>Nuevo recibo o deuda</h2>
+        <form id="formPago">
+          <div class="grid-2">
+            <div>
+              <label for="pagoTipo">Tipo</label>
+              <select id="pagoTipo">
+                <option value="recibo">Recibo por pagar</option>
+                <option value="deuda">Deuda</option>
+              </select>
+            </div>
+            <div>
+              <label for="pagoNombre">Concepto</label>
+              <input id="pagoNombre" required placeholder="Ej. Luz, agua, internet, préstamo" />
+            </div>
+            <div>
+              <label for="pagoMonto">Monto</label>
+              <input id="pagoMonto" type="number" step="0.01" min="0" placeholder="0.00" />
+            </div>
+            <div>
+              <label for="pagoVence">Fecha límite de pago</label>
+              <input id="pagoVence" type="date" required />
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn-primary" type="submit">Guardar recibo / deuda</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Recibos y deudas (con tiempo restante)</h2>
+        <div id="pagosList"></div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA TARJETAS Y MSI -->
+    <section id="panel-tarjetas" class="panel">
+      <div class="card">
+        <h2>Resumen general de tarjetas</h2>
+        <div class="kpi-grid" id="cardsKpis"></div>
+      </div>
+
+      <div class="card">
+        <h2>Agregar tarjeta de crédito</h2>
+        <form id="formTarjeta">
+          <div class="grid-2">
+            <div>
+              <label for="cardNombre">Nombre de la tarjeta</label>
+              <input id="cardNombre" required placeholder="Ej. Azul, Oro, Departamental" />
+            </div>
+            <div>
+              <label for="cardCorte">Día de corte (1 - 31)</label>
+              <input id="cardCorte" type="number" min="1" max="31" required placeholder="Ej. 15" />
+            </div>
+            <div>
+              <label for="cardLimite">Día límite de pago (1 - 31)</label>
+              <input id="cardLimite" type="number" min="1" max="31" required placeholder="Ej. 5" />
+            </div>
+            <div>
+              <label for="cardNota">Estrategia / Nota (opcional)</label>
+              <input id="cardNota" placeholder="Ej. Usar después del corte" />
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn-primary" type="submit">Guardar tarjeta</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Mis tarjetas y estrategia según fecha</h2>
+        <div id="tarjetasList"></div>
+      </div>
+
+      <div class="card">
+        <h2>Registrar compra a Meses Sin Intereses (MSI)</h2>
+        <form id="formMsi">
+          <div class="grid-2">
+            <div>
+              <label for="msiTarjeta">Tarjeta</label>
+              <select id="msiTarjeta" required></select>
+            </div>
+            <div>
+              <label for="msiConcepto">Concepto de la compra</label>
+              <input id="msiConcepto" required placeholder="Ej. Celular, llantas, línea blanca" />
+            </div>
+            <div>
+              <label for="msiMontoTotal">Monto total diferido</label>
+              <input id="msiMontoTotal" type="number" step="0.01" min="0.01" required placeholder="12000.00" />
+            </div>
+            <div>
+              <label for="msiMeses">Plazo (1 a 12 meses)</label>
+              <select id="msiMeses">
+                <option value="3">3 meses</option>
+                <option value="6">6 meses</option>
+                <option value="9">9 meses</option>
+                <option value="12" selected>12 meses</option>
+              </select>
+            </div>
+            <div>
+              <label for="msiInicio">Mes de inicio / primer cargo</label>
+              <input id="msiInicio" type="month" required />
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn-primary" type="submit">Agregar plan a meses</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Compras activas a meses</h2>
+        <div id="msiList"></div>
+      </div>
+
+      <div class="card">
+        <h2>Proyección de pagos a 12 meses (MSI)</h2>
+        <div class="item-sub" style="margin-bottom:10px;">
+          Muestra cuánto pagarás de MSI cada mes según el plazo de cada compra, separando el pago mensual de tu saldo total diferido.
+        </div>
+        <div id="msiProjectionBox"></div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA RESPALDO -->
+    <section id="panel-respaldo" class="panel">
+      <div class="card">
+        <h2>Guardar y mover datos entre dispositivos</h2>
+        <p class="item-sub">
+          Los datos se guardan automáticamente en este navegador (<code>localStorage</code>).
+          Para pasar tus datos a otro dispositivo o guardar una copia segura sin depender de tu cuenta de Google, copia o descarga el respaldo JSON.
+        </p>
+        <div class="btn-row">
+          <button class="btn-primary" id="btnExportJson">Descargar JSON</button>
+          <button class="btn-secondary" id="btnCopyJson">Copiar JSON</button>
+          <button class="btn-secondary" id="btnImportJson">Importar desde texto</button>
+          <button class="btn-danger" id="btnClearAll">Borrar todo</button>
+        </div>
+        <div style="margin-top:12px;">
+          <label for="backupBox">Respaldo JSON (pega aquí un respaldo para importar)</label>
+          <textarea id="backupBox" placeholder="Aquí aparecerá tu respaldo o pega un JSON previo para restaurar..."></textarea>
         </div>
       </div>
-    </div>
-  </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
 
   <script>
-    /**
-     * =========================================================================
-     * CENTRO PERSONAL DE RECORDATORIOS Y TARJETAS DE CRÉDITO
-     * Arquitectura modular en un solo archivo con persistencia en localStorage,
-     * cálculos dinámicos de fechas, semáforo de urgencia, estrategia de uso
-     * de tarjetas y recordatorios por día.
-     * =========================================================================
-     */
+    const STORAGE_KEY = "app_recordatorios_tarjetas_v1";
 
-    const STORAGE_KEY = 'centro_recordatorios_tarjetas_v1';
-
-    // Estado global en memoria sincronizado con localStorage
-    let state = {
-      activeTab: 'inicio', // 'inicio' | 'dia' | 'tareas' | 'pagos' | 'tarjetas'
-      simulatedDate: null, // 'YYYY-MM-DD' si el usuario simula una fecha, o null para hoy real
-      selectedDayDate: null, // Fecha seleccionada en la pestaña "Por día" ('YYYY-MM-DD')
-      taskFilter: 'todas', // 'todas' | 'pendientes' | 'completadas' | 'alta'
-      paymentSubTab: 'recibos', // 'recibos' | 'deudas'
-      tasks: [],
-      bills: [],
-      debts: [],
-      cards: [],
-      dailyNotes: [] // Recordatorios puntuales ligados a una fecha específica ('YYYY-MM-DD')
-    };
-
-    // Formateador de moneda en MXN (amigable para México / español)
-    const moneyFormatter = new Intl.NumberFormat('es-MX', {
-      style: 'currency',
-      currency: 'MXN',
-      maximumFractionDigits: 2
-    });
-
-    /**
-     * Convierte una fecha local a string 'YYYY-MM-DD' evitando desfases UTC.
-     */
-    function toISODateLocal(dateObj) {
+    function toIsoDate(dateObj) {
       const y = dateObj.getFullYear();
-      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-      const d = String(dateObj.getDate()).padStart(2, '0');
+      const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+      const d = String(dateObj.getDate()).padStart(2, "0");
       return `${y}-${m}-${d}`;
     }
 
-    /**
-     * Parsea 'YYYY-MM-DD' como fecha local a medianoche (00:00:00).
-     */
-    function parseISODateLocal(isoStr) {
-      if (!isoStr || typeof isoStr !== 'string') return getRealTodayDate();
-      const parts = isoStr.split('-').map(Number);
-      if (parts.length !== 3 || parts.some(isNaN)) return getRealTodayDate();
-      return new Date(parts[0], parts[1] - 1, parts[2], 0, 0, 0, 0);
+    function toYearMonth(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+      return `${y}-${m}`;
     }
 
-    /**
-     * Obtiene la fecha "Hoy" real del dispositivo a medianoche local.
-     */
-    function getRealTodayDate() {
-      const now = new Date();
-      return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+    function parseIsoDate(iso) {
+      const [y, m, d] = iso.split("-").map(Number);
+      return new Date(y, m - 1, d);
     }
 
-    /**
-     * Obtiene la fecha activa del sistema (simulada si existe, o real del dispositivo).
-     */
-    function getActiveDate() {
-      if (state.simulatedDate) {
-        return parseISODateLocal(state.simulatedDate);
-      }
-      return getRealTodayDate();
+    function daysBetween(fromIso, toIso) {
+      const msPerDay = 86400000;
+      const a = parseIsoDate(fromIso);
+      const b = parseIsoDate(toIso);
+      return Math.round((b - a) / msPerDay);
     }
 
-    /**
-     * Suma N días a una fecha local y devuelve una nueva Date a medianoche.
-     */
-    function addDays(dateObj, days) {
-      const copy = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate(), 0, 0, 0, 0);
-      copy.setDate(copy.getDate() + days);
-      return copy;
-    }
-
-    /**
-     * Calcula la diferencia entera en días entre targetDate y baseDate (target - base).
-     * Positivo = faltan días; 0 = es hoy; Negativo = venció hace X días.
-     */
-    function diffDays(targetDate, baseDate) {
-      const utc1 = Date.UTC(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate());
-      const utc2 = Date.UTC(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
-      return Math.round((utc1 - utc2) / (1000 * 60 * 60 * 24));
-    }
-
-    /**
-     * Formatea una fecha en español legible (ej. "miércoles, 2 de diciembre de 2026").
-     */
-    function formatFullDateES(dateObj) {
-      return dateObj.toLocaleDateString('es-MX', {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric'
+    function formatHumanDate(iso) {
+      return parseIsoDate(iso).toLocaleDateString("es-MX", {
+        weekday: "long",
+        year: "numeric",
+        month: "short",
+        day: "numeric"
       });
     }
 
-    /**
-     * Formatea una fecha corta en español (ej. "2 dic").
-     */
-    function formatShortDateES(dateObj) {
-      return dateObj.toLocaleDateString('es-MX', {
-        day: 'numeric',
-        month: 'short'
+    function formatMonthLabel(ym) {
+      const [y, m] = ym.split("-").map(Number);
+      return new Date(y, m - 1, 1).toLocaleDateString("es-MX", {
+        month: "short",
+        year: "numeric"
       });
     }
 
-    /**
-     * Escapa caracteres HTML para evitar inyección en textos de usuario.
-     */
-    function escapeHTML(str) {
-      return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
+    function monthDiff(startYm, targetYm) {
+      const [sy, sm] = startYm.split("-").map(Number);
+      const [ty, tm] = targetYm.split("-").map(Number);
+      return (ty - sy) * 12 + (tm - sm);
     }
 
-    /**
-     * Genera un ID único sencillo.
-     */
-    function uid() {
-      return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+    function addMonthsYm(baseYm, offset) {
+      const [y, m] = baseYm.split("-").map(Number);
+      const dt = new Date(y, (m - 1) + offset, 1);
+      return toYearMonth(dt);
     }
 
-    /**
-     * Muestra mensaje en pantalla sin usar alert().
-     */
-    let toastTimer = null;
-    function showToast(message, type = 'info') {
-      const container = document.getElementById('toast-container');
-      const box = document.getElementById('toast-box');
-      const msgEl = document.getElementById('toast-message');
-
-      const styles = {
-        success: 'bg-emerald-50 text-emerald-900 border-emerald-200',
-        warning: 'bg-amber-50 text-amber-900 border-amber-200',
-        error: 'bg-rose-50 text-rose-900 border-rose-200',
-        info: 'bg-indigo-50 text-indigo-900 border-indigo-200'
-      };
-
-      box.className = `rounded-2xl px-4 py-3 text-xs sm:text-sm font-medium shadow-card flex items-center justify-between gap-3 border ${styles[type] || styles.info}`;
-      msgEl.textContent = message;
-      container.classList.remove('hidden');
-
-      if (toastTimer) clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => {
-        container.classList.add('hidden');
-      }, 3600);
+    function fmtMoney(n) {
+      return "$" + Number(n || 0).toLocaleString("es-MX", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
     }
 
-    /**
-     * Datos iniciales de ejemplo relativos a la fecha activa para que el usuario
-     * vea de inmediato cómo funcionan los cálculos de días restantes y tarjetas.
-     */
-    function createDemoData(baseDate) {
-      const d = (offset) => toISODateLocal(addDays(baseDate, offset));
+    const nowDate = new Date();
+    const todayIso = toIsoDate(nowDate);
+    const currentYm = toYearMonth(nowDate);
 
-      return {
-        tasks: [
-          {
-            id: uid(),
-            title: 'Lavar ropa blanca y tender',
-            area: 'Lavandería',
-            priority: 'alta',
-            dueDate: d(0),
-            recurrence: 'semanal',
-            completed: false
-          },
-          {
-            id: uid(),
-            title: 'Comprar fruta, verdura y leche',
-            area: 'Despensa',
-            priority: 'alta',
-            dueDate: d(1),
-            recurrence: 'ninguna',
-            completed: false
-          },
-          {
-            id: uid(),
-            title: 'Aspirar sala y cambiar sábanas',
-            area: 'Limpieza',
-            priority: 'media',
-            dueDate: d(3),
-            recurrence: 'semanal',
-            completed: false
-          },
-          {
-            id: uid(),
-            title: 'Revisar filtros del agua y garrafones',
-            area: 'Mantenimiento',
-            priority: 'baja',
-            dueDate: d(-1),
-            recurrence: 'mensual',
-            completed: false
-          }
-        ],
-        bills: [
-          {
-            id: uid(),
-            name: 'Luz (CFE)',
-            amount: 840,
-            dueDate: d(2),
-            paid: false,
-            notes: 'Pagar en app o supermercado antes de corte'
-          },
-          {
-            id: uid(),
-            name: 'Internet y Fibra',
-            amount: 599,
-            dueDate: d(0),
-            paid: false,
-            notes: 'Cargo mensual hogar'
-          },
-          {
-            id: uid(),
-            name: 'Agua Potable',
-            amount: 310,
-            dueDate: d(7),
-            paid: false,
-            notes: 'Recibo bimestral'
-          },
-          {
-            id: uid(),
-            name: 'Gas LP',
-            amount: 520,
-            dueDate: d(-2),
-            paid: false,
-            notes: 'Verificar si ya quedó liquidado'
-          }
-        ],
-        debts: [
-          {
-            id: uid(),
-            creditor: 'Préstamo Personal Banco',
-            concept: 'Consolidación / Mejoras hogar',
-            totalBalance: 14500,
-            monthlyPayment: 1850,
-            dueDate: d(4),
-            paidThisCycle: false
-          },
-          {
-            id: uid(),
-            creditor: 'Tienda Departamental',
-            concept: 'Compra a meses sin intereses',
-            totalBalance: 4200,
-            monthlyPayment: 700,
-            dueDate: d(11),
-            paidThisCycle: false
-          }
-        ],
-        cards: [
-          {
-            id: uid(),
-            name: 'BBVA Azul',
-            cutoffDay: 5,
-            dueDay: 25,
-            creditLimit: 35000,
-            currentBalance: 6400,
-            color: 'blue'
-          },
-          {
-            id: uid(),
-            name: 'Nu Morada',
-            cutoffDay: 15,
-            dueDay: 1,
-            creditLimit: 25000,
-            currentBalance: 3150,
-            color: 'purple'
-          },
-          {
-            id: uid(),
-            name: 'Plata / Oro',
-            cutoffDay: 24,
-            dueDay: 14,
-            creditLimit: 40000,
-            currentBalance: 8900,
-            color: 'amber'
-          }
-        ],
-        dailyNotes: [
-          {
-            id: uid(),
-            date: d(0),
-            title: 'Llamar al plomero para revisar fuga leve en lavabo',
-            time: '17:00',
-            done: false
-          },
-          {
-            id: uid(),
-            date: d(2),
-            title: 'Preparar comprobante de pago de luz',
-            time: '09:30',
-            done: false
-          }
-        ]
-      };
-    }
+    const defaultData = {
+      casa: [
+        { id: crypto.randomUUID(), titulo: "Revisar recibos pendientes", fecha: todayIso, freq: "semanal", nota: "", done: false }
+      ],
+      pagos: [],
+      tarjetas: [],
+      msi: []
+    };
 
-    /**
-     * Guarda el estado actual en localStorage con manejo de errores.
-     */
-    function saveState() {
-      try {
-        const payload = {
-          activeTab: state.activeTab,
-          simulatedDate: state.simulatedDate,
-          selectedDayDate: state.selectedDayDate,
-          taskFilter: state.taskFilter,
-          paymentSubTab: state.paymentSubTab,
-          tasks: state.tasks,
-          bills: state.bills,
-          debts: state.debts,
-          cards: state.cards,
-          dailyNotes: state.dailyNotes
-        };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-        updateStorageStatsUI();
-      } catch (err) {
-        console.error('Error guardando en localStorage:', err);
-        showToast('No se pudo guardar en el almacenamiento local.', 'error');
-      }
-    }
+    let state = loadState();
+    let activeDate = todayIso;
 
-    /**
-     * Carga información desde localStorage; si está vacío, precarga datos de ejemplo.
-     */
     function loadState() {
-      const todayISO = toISODateLocal(getRealTodayDate());
-      state.selectedDayDate = todayISO;
-
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) {
-          const demo = createDemoData(getRealTodayDate());
-          state = {
-            ...state,
-            ...demo,
-            selectedDayDate: todayISO
-          };
-          saveState();
-          return;
-        }
-
+        if (!raw) return structuredClone(defaultData);
         const parsed = JSON.parse(raw);
-        state = {
-          ...state,
-          activeTab: parsed.activeTab || 'inicio',
-          simulatedDate: parsed.simulatedDate || null,
-          selectedDayDate: parsed.selectedDayDate || parsed.simulatedDate || todayISO,
-          taskFilter: parsed.taskFilter || 'todas',
-          paymentSubTab: parsed.paymentSubTab || 'recibos',
-          tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
-          bills: Array.isArray(parsed.bills) ? parsed.bills : [],
-          debts: Array.isArray(parsed.debts) ? parsed.debts : [],
-          cards: Array.isArray(parsed.cards) ? parsed.cards : [],
-          dailyNotes: Array.isArray(parsed.dailyNotes) ? parsed.dailyNotes : []
+        return {
+          casa: Array.isArray(parsed.casa) ? parsed.casa : [],
+          pagos: Array.isArray(parsed.pagos) ? parsed.pagos : [],
+          tarjetas: Array.isArray(parsed.tarjetas) ? parsed.tarjetas : [],
+          msi: Array.isArray(parsed.msi) ? parsed.msi : []
         };
-      } catch (err) {
-        console.error('Error al leer localStorage:', err);
-        const demo = createDemoData(getRealTodayDate());
-        state = { ...state, ...demo, selectedDayDate: todayISO };
-        showToast('Datos corruptos detectados; se cargaron datos de ejemplo.', 'warning');
+      } catch {
+        return structuredClone(defaultData);
       }
     }
 
-    /**
-     * =========================================================================
-     * LÓGICA DE FECHAS, VENCIMIENTOS Y ESTRATEGIA DE TARJETAS DE CRÉDITO
-     * =========================================================================
-     */
-
-    /**
-     * Construye una fecha válida en un año y mes específicos usando un día del mes (1-31).
-     * Si el mes tiene menos días (ej. febrero o mes de 30 días), ajusta al último día del mes.
-     */
-    function buildClampedDate(year, monthIndex, dayOfMonth) {
-      const safeDay = Math.max(1, Math.min(31, Number(dayOfMonth) || 1));
-      const lastDayOfMonth = new Date(year, monthIndex + 1, 0).getDate();
-      const finalDay = Math.min(safeDay, lastDayOfMonth);
-      return new Date(year, monthIndex, finalDay, 0, 0, 0, 0);
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAll();
     }
 
-    /**
-     * Calcula información de corte y pago para una tarjeta de crédito según activeDate.
-     * - nextCutoff: próxima fecha de corte (>= activeDate si es hoy o futuro, o del próximo mes).
-     * - daysUntilCutoff: días restantes hasta el próximo corte.
-     * - nextDueDate: fecha límite de pago correspondiente al ciclo actual/próximo.
-     * - daysUntilDue: días restantes hasta la fecha límite de pago.
-     * - financingDaysIfUsedToday: días aproximados hasta la fecha límite de pago de las compras
-     *   hechas hoy (si compras hoy y entra en el corte que viene, pagarás en el límite de pago de ese ciclo).
-     */
-    function analyzeCard(card, activeDate) {
-      const y = activeDate.getFullYear();
-      const m = activeDate.getMonth();
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 2000);
+    }
 
-      // Próxima fecha de corte: si el corte de este mes ya pasó (< activeDate), es el mes siguiente
-      let cutoffThisMonth = buildClampedDate(y, m, card.cutoffDay);
-      let nextCutoff;
-      if (diffDays(cutoffThisMonth, activeDate) >= 0) {
-        nextCutoff = cutoffThisMonth;
-      } else {
-        nextCutoff = buildClampedDate(y, m + 1, card.cutoffDay);
+    function occursOnDate(task, iso) {
+      if (task.fecha === iso) return true;
+      const base = parseIsoDate(task.fecha);
+      const target = parseIsoDate(iso);
+      if (target < base) return false;
+      if (task.freq === "diaria") return true;
+      if (task.freq === "semanal") return base.getDay() === target.getDay();
+      if (task.freq === "mensual") return base.getDate() === target.getDate();
+      return false;
+    }
+
+    function cardStatusForDate(card, iso) {
+      const d = parseIsoDate(iso).getDate();
+      const corte = Number(card.corte);
+      const limite = Number(card.limite);
+
+      const diffAfterCorte = (d - corte + 31) % 31;
+      if (d === corte) {
+        return { label: "Hoy es día de corte", type: "warn", desc: "Revisa tu estado de cuenta; tras el corte inicia el nuevo ciclo." };
+      }
+      if (d === limite) {
+        return { label: "Hoy vence pago", type: "danger", desc: "Paga hoy o antes de tu límite para evitar intereses." };
+      }
+      if (diffAfterCorte >= 1 && diffAfterCorte <= 7) {
+        return { label: "Recomendada para usar hoy", type: "ok", desc: "Recién pasó el corte: obtienes el máximo plazo antes de pagar." };
+      }
+      return { label: "Ciclo en curso", type: "info", desc: `Corte día ${corte} · Límite día ${limite}` };
+    }
+
+    function getMsiStatsForYm(plan, ym) {
+      const idx = monthDiff(plan.inicio, ym); // 0 = primer mes del plan
+      const meses = Number(plan.meses) || 1;
+      const total = Number(plan.montoTotal) || 0;
+      const mensualidad = total / meses;
+
+      if (idx < 0) {
+        return {
+          active: false,
+          cuota: 0,
+          remainingBalance: total,
+          remainingMonths: meses,
+          cuotaNum: 0
+        };
+      }
+      if (idx >= meses) {
+        return {
+          active: false,
+          cuota: 0,
+          remainingBalance: 0,
+          remainingMonths: 0,
+          cuotaNum: meses
+        };
       }
 
-      const daysUntilCutoff = diffDays(nextCutoff, activeDate);
-      const isCutoffToday = daysUntilCutoff === 0;
-
-      // Fecha límite de pago:
-      // Si dueDay > cutoffDay, suele caer en el mismo mes del corte; si dueDay <= cutoffDay, cae en el mes siguiente al corte.
-      const dueMonthOffset = Number(card.dueDay) > Number(card.cutoffDay) ? 0 : 1;
-      let cycleDueDate = buildClampedDate(
-        nextCutoff.getFullYear(),
-        nextCutoff.getMonth() + dueMonthOffset,
-        card.dueDay
-      );
-
-      // Si esa fecha límite quedó antes o igual a activeDate (por configuración atípica), avanzar un mes
-      if (diffDays(cycleDueDate, activeDate) <= 0) {
-        cycleDueDate = buildClampedDate(
-          cycleDueDate.getFullYear(),
-          cycleDueDate.getMonth() + 1,
-          card.dueDay
-        );
-      }
-
-      // Si compras hoy, el gasto entra en el corte `nextCutoff` y se paga en `cycleDueDate`
-      // (o en el ciclo siguiente si justo hoy es día de corte y el cargo pasa al siguiente ciclo).
-      let effectivePayDate = cycleDueDate;
-      if (isCutoffToday) {
-        effectivePayDate = buildClampedDate(
-          cycleDueDate.getFullYear(),
-          cycleDueDate.getMonth() + 1,
-          card.dueDay
-        );
-      }
-
-      const daysToPayIfUsedToday = Math.max(1, diffDays(effectivePayDate, activeDate));
-
-      // También calculamos el próximo día límite de pago calendario cercano para avisos de pago
-      let nextCalendarDue = buildClampedDate(y, m, card.dueDay);
-      if (diffDays(nextCalendarDue, activeDate) < 0) {
-        nextCalendarDue = buildClampedDate(y, m + 1, card.dueDay);
-      }
-      const daysUntilCalendarDue = diffDays(nextCalendarDue, activeDate);
+      // En el mes idx (0-indexed), esta cuota corresponde al pago idx + 1; quedan meses - idx cuotas incluyendo esta
+      const remainingMonths = meses - idx;
+      const remainingBalance = mensualidad * remainingMonths;
 
       return {
-        ...card,
-        nextCutoff,
-        daysUntilCutoff,
-        isCutoffToday,
-        effectivePayDate,
-        daysToPayIfUsedToday,
-        nextCalendarDue,
-        daysUntilCalendarDue
+        active: true,
+        cuota: mensualidad,
+        remainingBalance,
+        remainingMonths,
+        cuotaNum: idx + 1
       };
     }
 
-    /**
-     * Ordena tarjetas recomendadas para usar HOY:
-     * Prioriza mayor plazo hasta pagar (daysToPayIfUsedToday) y mayor holgura antes del corte
-     * (daysUntilCutoff), evitando tarjetas que cortan hoy mismo a menos que no haya otra.
-     */
-    function getRecommendedCardsOrder(cards, activeDate) {
-      const analyzed = cards.map((c) => analyzeCard(c, activeDate));
-      return analyzed.sort((a, b) => {
-        // Penalizar ligeramente si corta exactamente hoy (a veces compras en la tarde pasan al siguiente ciclo)
-        const aScore = a.daysToPayIfUsedToday + a.daysUntilCutoff * 0.4 - (a.isCutoffToday ? 15 : 0);
-        const bScore = b.daysToPayIfUsedToday + b.daysUntilCutoff * 0.4 - (b.isCutoffToday ? 15 : 0);
-        return bScore - aScore;
-      });
+    function renderAll() {
+      document.getElementById("todayBadge").textContent = `Hoy: ${formatHumanDate(todayIso)}`;
+      document.getElementById("selectedDate").value = activeDate;
+      document.getElementById("selectedDateSummary").textContent =
+        activeDate === todayIso
+          ? `Mostrando recordatorios de HOY (${formatHumanDate(activeDate)}).`
+          : `Mostrando recordatorios para ${formatHumanDate(activeDate)}.`;
+
+      renderDayTab();
+      renderCasaTab();
+      renderPagosTab();
+      renderTarjetasTab();
     }
 
-    /**
-     * Devuelve etiqueta y estilo de semáforo según días restantes hasta una fecha límite.
-     */
-    function getUrgencyBadge(daysLeft, isCompleted = false) {
-      if (isCompleted) {
-        return {
-          label: 'Completado / Pagado',
-          className: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-          dotColor: 'bg-emerald-500',
-          level: 'done'
-        };
-      }
-      if (daysLeft < 0) {
-        const absD = Math.abs(daysLeft);
-        return {
-          label: `Vencido hace ${absD} ${absD === 1 ? 'día' : 'días'}`,
-          className: 'bg-rose-100 text-rose-800 border-rose-200',
-          dotColor: 'bg-rose-600',
-          level: 'overdue'
-        };
-      }
-      if (daysLeft === 0) {
-        return {
-          label: 'Vence hoy',
-          className: 'bg-rose-100 text-rose-800 border-rose-200',
-          dotColor: 'bg-rose-500',
-          level: 'today'
-        };
-      }
-      if (daysLeft <= 3) {
-        return {
-          label: `Faltan ${daysLeft} ${daysLeft === 1 ? 'día' : 'días'}`,
-          className: 'bg-amber-100 text-amber-800 border-amber-200',
-          dotColor: 'bg-amber-500',
-          level: 'soon'
-        };
-      }
-      return {
-        label: `Faltan ${daysLeft} días`,
-        className: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-        dotColor: 'bg-emerald-500',
-        level: 'ok'
-      };
-    }
+    function renderDayTab() {
+      const list = document.getElementById("dayRemindersList");
+      const dayCasa = state.casa.filter(t => occursOnDate(t, activeDate));
+      const dayPagos = state.pagos.filter(p => !p.pagado && p.vence === activeDate);
 
-    /**
-     * Recopila todos los eventos y recordatorios relevantes para una fecha específica `targetISO`.
-     */
-    function getItemsForDate(targetISO) {
-      const targetDate = parseISODateLocal(targetISO);
-      const events = [];
-
-      // 1. Notas puntuales creadas para ese día
-      state.dailyNotes
-        .filter((n) => n.date === targetISO)
-        .forEach((n) => {
-          events.push({
-            id: n.id,
-            source: 'nota',
-            typeLabel: 'Recordatorio del día',
-            icon: '📌',
-            title: n.title,
-            meta: n.time ? `Hora: ${n.time}` : 'Todo el día',
-            done: Boolean(n.done),
-            badgeClass: 'bg-indigo-100 text-indigo-800 border-indigo-200',
-            raw: n
-          });
-        });
-
-      // 2. Tareas del hogar programadas en esa fecha
-      state.tasks
-        .filter((t) => t.dueDate === targetISO)
-        .forEach((t) => {
-          events.push({
-            id: t.id,
-            source: 'tarea',
-            typeLabel: `Casa · ${t.area || 'General'}`,
-            icon: '🏡',
-            title: t.title,
-            meta: `Prioridad: ${t.priority}${t.recurrence && t.recurrence !== 'ninguna' ? ` · ${t.recurrence}` : ''}`,
-            done: Boolean(t.completed),
-            badgeClass: 'bg-sky-100 text-sky-800 border-sky-200',
-            raw: t
-          });
-        });
-
-      // 3. Recibos por pagar con vencimiento en esa fecha
-      state.bills
-        .filter((b) => b.dueDate === targetISO)
-        .forEach((b) => {
-          events.push({
-            id: b.id,
-            source: 'recibo',
-            typeLabel: 'Vencimiento de recibo',
-            icon: '🧾',
-            title: `${b.name} (${moneyFormatter.format(b.amount)})`,
-            meta: b.notes || 'Recibo programado',
-            done: Boolean(b.paid),
-            badgeClass: 'bg-amber-100 text-amber-800 border-amber-200',
-            raw: b
-          });
-        });
-
-      // 4. Deudas con pago programado en esa fecha
-      state.debts
-        .filter((d) => d.dueDate === targetISO)
-        .forEach((d) => {
-          events.push({
-            id: d.id,
-            source: 'deuda',
-            typeLabel: 'Pago de deuda',
-            icon: '📉',
-            title: `${d.creditor} — Cuota ${moneyFormatter.format(d.monthlyPayment)}`,
-            meta: `${d.concept || 'Deuda'} · Saldo: ${moneyFormatter.format(d.totalBalance)}`,
-            done: Boolean(d.paidThisCycle),
-            badgeClass: 'bg-rose-100 text-rose-800 border-rose-200',
-            raw: d
-          });
-        });
-
-      // 5. Tarjetas: días de corte o días límite de pago que coincidan con el día del mes de targetDate
-      const dayOfMonth = targetDate.getDate();
-      const lastDay = new Date(targetDate.getFullYear(), targetDate.getMonth() + 1, 0).getDate();
-
-      state.cards.forEach((c) => {
-        const clampedCutoff = Math.min(Number(c.cutoffDay), lastDay);
-        const clampedDue = Math.min(Number(c.dueDay), lastDay);
-
-        if (clampedCutoff === dayOfMonth) {
-          events.push({
-            id: `cutoff_${c.id}_${targetISO}`,
-            source: 'tarjeta_corte',
-            typeLabel: 'Día de corte de tarjeta',
-            icon: '✂️',
-            title: `Corte de ${c.name}`,
-            meta: `Cierra ciclo · Saldo actual: ${moneyFormatter.format(c.currentBalance || 0)}`,
-            done: false,
-            badgeClass: 'bg-purple-100 text-purple-800 border-purple-200',
-            raw: c
-          });
-        }
-
-        if (clampedDue === dayOfMonth) {
-          events.push({
-            id: `due_${c.id}_${targetISO}`,
-            source: 'tarjeta_pago',
-            typeLabel: 'Fecha límite de pago de tarjeta',
-            icon: '💳',
-            title: `Pagar tarjeta ${c.name}`,
-            meta: `Evita intereses o recargos · Saldo: ${moneyFormatter.format(c.currentBalance || 0)}`,
-            done: false,
-            badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-            raw: c
-          });
-        }
-      });
-
-      return events;
-    }
-
-    /**
-     * =========================================================================
-     * RENDERIZADO DE INTERFAZ POR PESTAÑAS
-     * =========================================================================
-     */
-
-    function updateHeaderAndNav() {
-      const activeDate = getActiveDate();
-      const realToday = getRealTodayDate();
-      const isSimulating = Boolean(state.simulatedDate && toISODateLocal(activeDate) !== toISODateLocal(realToday));
-
-      const subtitleEl = document.getElementById('header-date-subtitle');
-      const simBadgeText = document.getElementById('sim-badge-text');
-      const simInput = document.getElementById('input-sim-date');
-
-      const formatted = formatFullDateES(activeDate);
-      const capDate = formatted.charAt(0).toUpperCase() + formatted.slice(1);
-
-      if (isSimulating) {
-        subtitleEl.innerHTML = `<span class="text-indigo-700 font-semibold">Simulando:</span> ${capDate}`;
-        simBadgeText.textContent = 'Simulando';
-      } else {
-        subtitleEl.textContent = `Hoy · ${capDate}`;
-        simBadgeText.textContent = 'Fecha';
-      }
-
-      if (simInput) {
-        simInput.value = toISODateLocal(activeDate);
-      }
-
-      // Actualizar estado visual de pestañas inferiores
-      document.querySelectorAll('.nav-tab').forEach((btn) => {
-        const isCurrent = btn.dataset.tab === state.activeTab;
-        if (isCurrent) {
-          btn.className = 'nav-tab flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl bg-indigo-50 text-indigo-700 font-bold transition min-h-[52px]';
-        } else {
-          btn.className = 'nav-tab flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl text-slate-500 hover:text-slate-800 font-medium transition min-h-[52px]';
-        }
-      });
-    }
-
-    /**
-     * Pestaña 1: HOY / RESUMEN INTELIGENTE
-     */
-    function renderInicioTab(container, activeDate) {
-      const todayISO = toISODateLocal(activeDate);
-
-      const pendingTasks = state.tasks.filter((t) => !t.completed);
-      const urgentTasks = pendingTasks.filter((t) => diffDays(parseISODateLocal(t.dueDate), activeDate) <= 1);
-
-      const unpaidBills = state.bills
-        .filter((b) => !b.paid)
-        .map((b) => ({ ...b, daysLeft: diffDays(parseISODateLocal(b.dueDate), activeDate) }))
-        .sort((a, b) => a.daysLeft - b.daysLeft);
-
-      const activeDebts = state.debts
-        .filter((d) => d.totalBalance > 0)
-        .map((d) => ({ ...d, daysLeft: diffDays(parseISODateLocal(d.dueDate), activeDate) }))
-        .sort((a, b) => a.daysLeft - b.daysLeft);
-
-      const rankedCards = getRecommendedCardsOrder(state.cards, activeDate);
-      const bestCard = rankedCards[0] || null;
-      const nextCardToSwitch = rankedCards[1] || null;
-
-      const todayDayEvents = getItemsForDate(todayISO);
-
-      const totalUnpaidBillsAmount = unpaidBills.reduce((acc, b) => acc + Number(b.amount || 0), 0);
-      const totalDebtBalance = activeDebts.reduce((acc, d) => acc + Number(d.totalBalance || 0), 0);
-
-      container.innerHTML = `
-        <!-- Tarjeta destacada: Qué tarjeta conviene usar hoy -->
-        <section class="rounded-3xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-slate-900 text-white p-5 shadow-float space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 text-[11px] font-semibold tracking-wide uppercase">
-              💳 Estrategia de uso hoy
-            </span>
-            <button
-              type="button"
-              data-jump-tab="tarjetas"
-              class="text-xs font-semibold text-indigo-100 hover:text-white underline underline-offset-2"
-            >
-              Ver todas →
-            </button>
-          </div>
-
-          ${
-            bestCard
-              ? `
-                <div>
-                  <p class="text-xs text-indigo-200">Te conviene usar hoy:</p>
-                  <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight mt-0.5">
-                    ${escapeHTML(bestCard.name)}
-                  </h2>
-                  <p class="text-xs sm:text-sm text-indigo-100 mt-1 leading-relaxed">
-                    Próximo corte en <strong class="text-white">${bestCard.daysUntilCutoff} ${bestCard.daysUntilCutoff === 1 ? 'día' : 'días'}</strong>
-                    (${formatShortDateES(bestCard.nextCutoff)}) · Hasta <strong class="text-white">${bestCard.daysToPayIfUsedToday} días</strong> para pagar tu compra del ciclo (${formatShortDateES(bestCard.effectivePayDate)}).
-                  </p>
-                </div>
-                ${
-                  nextCardToSwitch
-                    ? `
-                      <div class="rounded-2xl bg-white/10 px-3.5 py-2.5 text-xs text-indigo-100 flex items-center justify-between gap-2">
-                        <span>
-                          Siguiente opción: <strong class="text-white">${escapeHTML(nextCardToSwitch.name)}</strong>
-                          (corta el ${formatShortDateES(nextCardToSwitch.nextCutoff)}, en ${nextCardToSwitch.daysUntilCutoff}d)
-                        </span>
-                      </div>
-                    `
-                    : ''
-                }
-              `
-              : `
-                <div class="py-1">
-                  <h2 class="text-lg font-bold">Aún no tienes tarjetas registradas</h2>
-                  <p class="text-xs text-indigo-200 mt-1">
-                    Agrega tus tarjetas con día de corte y fecha límite de pago para calcular cuál usar hoy.
-                  </p>
-                  <button
-                    type="button"
-                    data-jump-tab="tarjetas"
-                    class="mt-3 px-4 py-2 rounded-xl bg-white text-indigo-700 text-xs font-bold shadow-xs"
-                  >
-                    + Registrar tarjeta
-                  </button>
-                </div>
-              `
-          }
-        </section>
-
-        <!-- Métricas rápidas en cuadrícula adaptable -->
-        <section class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          <button
-            type="button"
-            data-jump-tab="tareas"
-            class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-card text-left active:scale-[0.99] transition"
-          >
-            <span class="text-xs font-medium text-slate-500">Tareas casa</span>
-            <p class="text-xl font-extrabold text-slate-900 mt-1">${pendingTasks.length}</p>
-            <p class="text-[11px] font-semibold ${urgentTasks.length > 0 ? 'text-amber-600' : 'text-emerald-600'} mt-0.5">
-              ${urgentTasks.length} hoy o urgentes
-            </p>
-          </button>
-
-          <button
-            type="button"
-            data-jump-tab="pagos"
-            class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-card text-left active:scale-[0.99] transition"
-          >
-            <span class="text-xs font-medium text-slate-500">Recibos por pagar</span>
-            <p class="text-xl font-extrabold text-slate-900 mt-1">${unpaidBills.length}</p>
-            <p class="text-[11px] font-semibold text-slate-600 mt-0.5 truncate">
-              ${moneyFormatter.format(totalUnpaidBillsAmount)}
-            </p>
-          </button>
-
-          <button
-            type="button"
-            data-jump-tab="pagos"
-            data-subtab="deudas"
-            class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-card text-left active:scale-[0.99] transition"
-          >
-            <span class="text-xs font-medium text-slate-500">Saldo deudas</span>
-            <p class="text-base sm:text-lg font-extrabold text-slate-900 mt-1 truncate">
-              ${moneyFormatter.format(totalDebtBalance)}
-            </p>
-            <p class="text-[11px] font-semibold text-slate-500 mt-0.5">
-              ${activeDebts.length} ${activeDebts.length === 1 ? 'deuda' : 'deudas'}
-            </p>
-          </button>
-
-          <button
-            type="button"
-            data-jump-tab="dia"
-            class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-card text-left active:scale-[0.99] transition"
-          >
-            <span class="text-xs font-medium text-slate-500">Agenda de hoy</span>
-            <p class="text-xl font-extrabold text-indigo-600 mt-1">${todayDayEvents.length}</p>
-            <p class="text-[11px] font-semibold text-indigo-700 mt-0.5">
-              Ver día completo →
-            </p>
-          </button>
-        </section>
-
-        <!-- Recibos próximos a vencer con semáforo de días restantes -->
-        <section class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-card space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-              <span>🧾</span>
-              <span>Recibos y tiempo restante</span>
-            </h3>
-            <button type="button" data-jump-tab="pagos" class="text-xs font-semibold text-indigo-600 hover:underline">
-              Gestionar
-            </button>
-          </div>
-
-          ${
-            unpaidBills.length === 0
-              ? `<p class="text-xs text-slate-500 py-2">¡Sin recibos pendientes! Todo al corriente.</p>`
-              : `
-                <div class="space-y-2">
-                  ${unpaidBills.slice(0, 4).map((bill) => {
-                    const badge = getUrgencyBadge(bill.daysLeft, bill.paid);
-                    const dueObj = parseISODateLocal(bill.dueDate);
-                    return `
-                      <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200/60">
-                        <div class="min-w-0">
-                          <p class="text-sm font-semibold text-slate-900 truncate">${escapeHTML(bill.name)}</p>
-                          <p class="text-xs text-slate-500">
-                            ${moneyFormatter.format(bill.amount)} · Límite: ${formatShortDateES(dueObj)}
-                          </p>
-                        </div>
-                        <span class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border ${badge.className}">
-                          ${badge.label}
-                        </span>
-                      </div>
-                    `;
-                  }).join('')}
-                </div>
-              `
-          }
-        </section>
-
-        <!-- Recordatorios y movimientos programados para la fecha activa -->
-        <section class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-card space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-              <span>🗓️</span>
-              <span>Lo que toca en esta fecha</span>
-            </h3>
-            <button type="button" data-jump-tab="dia" class="text-xs font-semibold text-indigo-600 hover:underline">
-              Abrir vista por día
-            </button>
-          </div>
-
-          ${
-            todayDayEvents.length === 0
-              ? `<p class="text-xs text-slate-500 py-2">No hay vencimientos, cortes ni notas programadas exactamente para este día.</p>`
-              : `
-                <div class="space-y-2">
-                  ${todayDayEvents.map((ev) => `
-                    <div class="flex items-start gap-3 p-3 rounded-2xl bg-slate-50/90 border border-slate-200/60">
-                      <span class="text-base leading-none mt-0.5">${ev.icon}</span>
-                      <div class="min-w-0 flex-1">
-                        <div class="flex flex-wrap items-center gap-1.5">
-                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${ev.badgeClass}">
-                            ${escapeHTML(ev.typeLabel)}
-                          </span>
-                          <span class="text-[11px] text-slate-500">${escapeHTML(ev.meta)}</span>
-                        </div>
-                        <p class="text-sm font-semibold text-slate-900 mt-1 ${ev.done ? 'line-through text-slate-400' : ''}">
-                          ${escapeHTML(ev.title)}
-                        </p>
-                      </div>
-                    </div>
-                  `).join('')}
-                </div>
-              `
-          }
-        </section>
-      `;
-    }
-
-    /**
-     * Pestaña 2: RECORDATORIO POR DÍA
-     */
-    function renderDiaTab(container, activeDate) {
-      const selectedISO = state.selectedDayDate || toISODateLocal(activeDate);
-      const selectedDateObj = parseISODateLocal(selectedISO);
-      const dayDiff = diffDays(selectedDateObj, activeDate);
-      const events = getItemsForDate(selectedISO);
-
-      let relativeLabel = '';
-      if (dayDiff === 0) relativeLabel = 'Fecha activa (Hoy)';
-      else if (dayDiff === 1) relativeLabel = 'Mañana';
-      else if (dayDiff === -1) relativeLabel = 'Ayer';
-      else if (dayDiff > 1) relativeLabel = `En ${dayDiff} días`;
-      else relativeLabel = `Hace ${Math.abs(dayDiff)} días`;
-
-      const formattedLong = formatFullDateES(selectedDateObj);
-      const capLong = formattedLong.charAt(0).toUpperCase() + formattedLong.slice(1);
-
-      container.innerHTML = `
-        <!-- Selector de fecha con botones rápidos anterior / hoy / siguiente -->
-        <section class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-card space-y-3">
-          <div class="flex items-center justify-between gap-2">
+      let html = "";
+      dayPagos.forEach(p => {
+        html += `
+          <div class="item">
             <div>
-              <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">${escapeHTML(relativeLabel)}</span>
-              <h2 class="text-base sm:text-lg font-bold text-slate-900">${escapeHTML(capLong)}</h2>
+              <div class="item-title">[${p.tipo.toUpperCase()}] ${escapeHtml(p.nombre)}</div>
+              <div class="item-sub">Vence en esta fecha · Monto: ${fmtMoney(p.monto)}</div>
+              <span class="pill pill-danger">Vence hoy</span>
             </div>
-            <button
-              type="button"
-              id="btn-day-go-active"
-              class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold shrink-0"
-            >
-              Ir a hoy
-            </button>
-          </div>
-
-          <div class="flex items-center gap-2">
-            <button
-              type="button"
-              id="btn-day-prev"
-              class="w-11 h-11 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 active:scale-95 flex items-center justify-center font-bold text-slate-700 shrink-0"
-              aria-label="Día anterior"
-            >
-              ←
-            </button>
-            <input
-              type="date"
-              id="input-selected-day"
-              value="${selectedISO}"
-              class="flex-1 px-3 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-            <button
-              type="button"
-              id="btn-day-next"
-              class="w-11 h-11 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 active:scale-95 flex items-center justify-center font-bold text-slate-700 shrink-0"
-              aria-label="Día siguiente"
-            >
-              →
-            </button>
-          </div>
-        </section>
-
-        <!-- Formulario para agregar un recordatorio puntual para el día elegido -->
-        <section class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-card space-y-3">
-          <h3 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-            <span>➕</span>
-            <span>Nuevo recordatorio para este día</span>
-          </h3>
-          <form id="form-daily-note" class="space-y-2.5">
-            <div class="flex flex-col sm:flex-row gap-2">
-              <input
-                type="text"
-                id="daily-note-title"
-                required
-                placeholder="Ej. Pagar colegiatura, llamar al doctor..."
-                class="flex-1 px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-              <input
-                type="time"
-                id="daily-note-time"
-                class="px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:w-36"
-              />
-            </div>
-            <button
-              type="submit"
-              class="w-full py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-semibold shadow-sm transition"
-            >
-              Guardar recordatorio en este día
-            </button>
-          </form>
-        </section>
-
-        <!-- Lista unificada de todo lo que aplica en ese día -->
-        <section class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-card space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-sm font-bold text-slate-900">
-              Todo lo programado (${events.length})
-            </h3>
-            <span class="text-[11px] text-slate-500">Notas, casa, recibos, deudas y tarjetas</span>
-          </div>
-
-          ${
-            events.length === 0
-              ? `
-                <div class="text-center py-6 px-3 rounded-2xl bg-slate-50 border border-dashed border-slate-200">
-                  <p class="text-sm font-semibold text-slate-700">Día libre de recordatorios</p>
-                  <p class="text-xs text-slate-500 mt-1">
-                    Agrega un recordatorio arriba o revisa otras fechas con las flechas.
-                  </p>
-                </div>
-              `
-              : `
-                <div class="space-y-2.5">
-                  ${events.map((ev) => {
-                    const isEditableNote = ev.source === 'nota';
-                    return `
-                      <div class="p-3.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 flex items-start justify-between gap-3">
-                        <div class="flex items-start gap-3 min-w-0 flex-1">
-                          ${
-                            isEditableNote
-                              ? `
-                                <button
-                                  type="button"
-                                  data-toggle-note="${ev.id}"
-                                  class="mt-0.5 w-6 h-6 rounded-xl border flex items-center justify-center shrink-0 transition ${
-                                    ev.done
-                                      ? 'bg-emerald-600 border-emerald-600 text-white text-xs font-bold'
-                                      : 'bg-white border-slate-300 text-transparent'
-                                  }"
-                                  aria-label="Marcar recordatorio"
-                                >
-                                  ✓
-                                </button>
-                              `
-                              : `<span class="text-lg leading-none mt-0.5 shrink-0">${ev.icon}</span>`
-                          }
-                          <div class="min-w-0 flex-1">
-                            <div class="flex flex-wrap items-center gap-1.5">
-                              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${ev.badgeClass}">
-                                ${escapeHTML(ev.typeLabel)}
-                              </span>
-                              <span class="text-[11px] text-slate-500">${escapeHTML(ev.meta)}</span>
-                            </div>
-                            <p class="text-sm font-semibold text-slate-900 mt-1 break-words ${ev.done ? 'line-through text-slate-400' : ''}">
-                              ${escapeHTML(ev.title)}
-                            </p>
-                          </div>
-                        </div>
-
-                        ${
-                          isEditableNote
-                            ? `
-                              <button
-                                type="button"
-                                data-delete-note="${ev.id}"
-                                class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0"
-                                title="Eliminar recordatorio"
-                              >
-                                🗑️
-                              </button>
-                            `
-                            : ''
-                        }
-                      </div>
-                    `;
-                  }).join('')}
-                </div>
-              `
-          }
-        </section>
-      `;
-    }
-
-    /**
-     * Pestaña 3: TAREAS DEL HOGAR
-     */
-    function renderTareasTab(container, activeDate) {
-      const defaultDateISO = toISODateLocal(activeDate);
-
-      const filtered = state.tasks.filter((t) => {
-        if (state.taskFilter === 'pendientes') return !t.completed;
-        if (state.taskFilter === 'completadas') return t.completed;
-        if (state.taskFilter === 'alta') return !t.completed && t.priority === 'alta';
-        return true;
-      });
-
-      const priorityOrder = { alta: 0, media: 1, baja: 2 };
-      filtered.sort((a, b) => {
-        if (a.completed !== b.completed) return a.completed ? 1 : -1;
-        const da = diffDays(parseISODateLocal(a.dueDate), activeDate);
-        const db = diffDays(parseISODateLocal(b.dueDate), activeDate);
-        if (da !== db) return da - db;
-        return (priorityOrder[a.priority] ?? 1) - (priorityOrder[b.priority] ?? 1);
-      });
-
-      const filterButtons = [
-        { id: 'todas', label: 'Todas' },
-        { id: 'pendientes', label: 'Pendientes' },
-        { id: 'alta', label: 'Urgentes' },
-        { id: 'completadas', label: 'Hechas' }
-      ];
-
-      container.innerHTML = `
-        <!-- Formulario para agregar tarea del hogar -->
-        <section class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-card space-y-3">
-          <h2 class="text-base font-bold text-slate-900 flex items-center gap-1.5">
-            <span>🏡</span>
-            <span>Nueva tarea del hogar</span>
-          </h2>
-
-          <form id="form-task" class="space-y-2.5">
-            <input
-              type="text"
-              id="task-title"
-              required
-              placeholder="Ej. Limpiar cocina, sacar basura, regar plantas..."
-              class="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label for="task-area" class="block text-[11px] font-semibold text-slate-600 mb-1">Zona / Área</label>
-                <select
-                  id="task-area"
-                  class="w-full px-3 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                >
-                  <option value="General">General</option>
-                  <option value="Cocina">Cocina</option>
-                  <option value="Limpieza">Limpieza</option>
-                  <option value="Lavandería">Lavandería</option>
-                  <option value="Despensa">Despensa</option>
-                  <option value="Mantenimiento">Mantenimiento</option>
-                </select>
-              </div>
-
-              <div>
-                <label for="task-priority" class="block text-[11px] font-semibold text-slate-600 mb-1">Prioridad</label>
-                <select
-                  id="task-priority"
-                  class="w-full px-3 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                >
-                  <option value="media">Media</option>
-                  <option value="alta">Alta (Urgente)</option>
-                  <option value="baja">Baja</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label for="task-due" class="block text-[11px] font-semibold text-slate-600 mb-1">Fecha objetivo</label>
-                <input
-                  type="date"
-                  id="task-due"
-                  value="${defaultDateISO}"
-                  required
-                  class="w-full px-3 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-
-              <div>
-                <label for="task-recurrence" class="block text-[11px] font-semibold text-slate-600 mb-1">Recurrencia</label>
-                <select
-                  id="task-recurrence"
-                  class="w-full px-3 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                >
-                  <option value="ninguna">Una vez</option>
-                  <option value="diaria">Diaria</option>
-                  <option value="semanal">Semanal</option>
-                  <option value="mensual">Mensual</option>
-                </select>
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              class="w-full py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-semibold shadow-sm transition"
-            >
-              + Agregar tarea
-            </button>
-          </form>
-        </section>
-
-        <!-- Filtros y listado de tareas -->
-        <section class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-card space-y-3">
-          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-            ${filterButtons.map((fb) => {
-              const active = state.taskFilter === fb.id;
-              return `
-                <button
-                  type="button"
-                  data-task-filter="${fb.id}"
-                  class="px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${
-                    active
-                      ? 'bg-slate-900 text-white'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }"
-                >
-                  ${fb.label}
-                </button>
-              `;
-            }).join('')}
-          </div>
-
-          ${
-            filtered.length === 0
-              ? `<p class="text-xs text-slate-500 py-4 text-center">No hay tareas en este filtro.</p>`
-              : `
-                <div class="space-y-2">
-                  ${filtered.map((task) => {
-                    const daysLeft = diffDays(parseISODateLocal(task.dueDate), activeDate);
-                    const badge = getUrgencyBadge(daysLeft, task.completed);
-                    const prioColors = {
-                      alta: 'text-rose-700 bg-rose-50 border-rose-200',
-                      media: 'text-amber-700 bg-amber-50 border-amber-200',
-                      baja: 'text-slate-600 bg-slate-100 border-slate-200'
-                    };
-                    return `
-                      <div class="p-3.5 rounded-2xl border border-slate-200/80 bg-slate-50/60 flex items-start justify-between gap-3">
-                        <div class="flex items-start gap-3 min-w-0 flex-1">
-                          <button
-                            type="button"
-                            data-toggle-task="${task.id}"
-                            class="mt-0.5 w-6 h-6 rounded-xl border flex items-center justify-center shrink-0 transition ${
-                              task.completed
-                                ? 'bg-emerald-600 border-emerald-600 text-white text-xs font-bold'
-                                : 'bg-white border-slate-300 hover:border-indigo-500 text-transparent'
-                            }"
-                            aria-label="Completar tarea"
-                          >
-                            ✓
-                          </button>
-                          <div class="min-w-0 flex-1">
-                            <p class="text-sm font-semibold text-slate-900 break-words ${task.completed ? 'line-through text-slate-400' : ''}">
-                              ${escapeHTML(task.title)}
-                            </p>
-                            <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
-                              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${badge.className}">
-                                ${badge.label}
-                              </span>
-                              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold border ${prioColors[task.priority] || prioColors.media}">
-                                Prio: ${escapeHTML(task.priority)}
-                              </span>
-                              <span class="text-[11px] text-slate-500">
-                                · ${escapeHTML(task.area || 'General')}${task.recurrence && task.recurrence !== 'ninguna' ? ` · ${escapeHTML(task.recurrence)}` : ''}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          data-delete-task="${task.id}"
-                          class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0"
-                          title="Eliminar tarea"
-                        >
-                          🗑️
-                        </button>
-                      </div>
-                    `;
-                  }).join('')}
-                </div>
-              `
-          }
-        </section>
-      `;
-    }
-
-    /**
-     * Pestaña 4: RECIBOS POR PAGAR Y DEUDAS
-     */
-    function renderPagosTab(container, activeDate) {
-      const defaultDateISO = toISODateLocal(activeDate);
-      const isBills = state.paymentSubTab !== 'deudas';
-
-      const sortedBills = [...state.bills].sort((a, b) => {
-        if (a.paid !== b.paid) return a.paid ? 1 : -1;
-        return diffDays(parseISODateLocal(a.dueDate), activeDate) - diffDays(parseISODateLocal(b.dueDate), activeDate);
-      });
-
-      const sortedDebts = [...state.debts].sort((a, b) => {
-        return diffDays(parseISODateLocal(a.dueDate), activeDate) - diffDays(parseISODateLocal(b.dueDate), activeDate);
-      });
-
-      container.innerHTML = `
-        <!-- Selector entre Recibos y Deudas -->
-        <div class="grid grid-cols-2 gap-2 bg-slate-200/70 p-1 rounded-2xl">
-          <button
-            type="button"
-            data-payment-subtab="recibos"
-            class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition ${
-              isBills ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-            }"
-          >
-            🧾 Recibos (${state.bills.filter((b) => !b.paid).length})
-          </button>
-          <button
-            type="button"
-            data-payment-subtab="deudas"
-            class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition ${
-              !isBills ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-            }"
-          >
-            📉 Deudas (${state.debts.filter((d) => d.totalBalance > 0).length})
-          </button>
-        </div>
-
-        ${
-          isBills
-            ? `
-              <!-- Formulario nuevo recibo -->
-              <section class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-card space-y-3">
-                <h2 class="text-base font-bold text-slate-900">Nuevo recibo por pagar</h2>
-                <form id="form-bill" class="space-y-2.5">
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <input
-                      type="text"
-                      id="bill-name"
-                      required
-                      placeholder="Ej. Luz, Agua, Internet, Teléfono"
-                      class="px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                    />
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      id="bill-amount"
-                      required
-                      placeholder="Monto ($)"
-                      class="px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                    />
-                  </div>
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <div>
-                      <label for="bill-due" class="block text-[11px] font-semibold text-slate-600 mb-1">Fecha límite de pago</label>
-                      <input
-                        type="date"
-                        id="bill-due"
-                        value="${defaultDateISO}"
-                        required
-                        class="w-full px-3 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                      />
-                    </div>
-                    <div>
-                      <label for="bill-notes" class="block text-[11px] font-semibold text-slate-600 mb-1">Nota / Referencia</label>
-                      <input
-                        type="text"
-                        id="bill-notes"
-                        placeholder="Opcional"
-                        class="w-full px-3 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                      />
-                    </div>
-                  </div>
-                  <button
-                    type="submit"
-                    class="w-full py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-semibold shadow-sm transition"
-                  >
-                    + Agregar recibo
-                  </button>
-                </form>
-              </section>
-
-              <!-- Listado de recibos con días restantes -->
-              <section class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-card space-y-2.5">
-                <h3 class="text-sm font-bold text-slate-900">Tiempo restante para pagar</h3>
-                ${
-                  sortedBills.length === 0
-                    ? `<p class="text-xs text-slate-500 py-4 text-center">No hay recibos registrados.</p>`
-                    : sortedBills.map((bill) => {
-                        const dueObj = parseISODateLocal(bill.dueDate);
-                        const daysLeft = diffDays(dueObj, activeDate);
-                        const badge = getUrgencyBadge(daysLeft, bill.paid);
-                        return `
-                          <div class="p-3.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 flex items-start justify-between gap-3">
-                            <div class="min-w-0 flex-1 space-y-1">
-                              <div class="flex flex-wrap items-center gap-2">
-                                <p class="text-sm font-bold text-slate-900 ${bill.paid ? 'line-through text-slate-400' : ''}">
-                                  ${escapeHTML(bill.name)}
-                                </p>
-                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${badge.className}">
-                                  ${badge.label}
-                                </span>
-                              </div>
-                              <p class="text-sm font-extrabold text-indigo-700">
-                                ${moneyFormatter.format(bill.amount)}
-                                <span class="text-xs font-normal text-slate-500">· Límite: ${formatShortDateES(dueObj)}</span>
-                              </p>
-                              ${bill.notes ? `<p class="text-xs text-slate-500 break-words">${escapeHTML(bill.notes)}</p>` : ''}
-                            </div>
-
-                            <div class="flex flex-col gap-1.5 shrink-0">
-                              <button
-                                type="button"
-                                data-toggle-bill="${bill.id}"
-                                class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${
-                                  bill.paid
-                                    ? 'bg-slate-200 text-slate-700 hover:bg-slate-300'
-                                    : 'bg-emerald-600 text-white hover:bg-emerald-700'
-                                }"
-                              >
-                                ${bill.paid ? 'Reabrir' : 'Pagado'}
-                              </button>
-                              <button
-                                type="button"
-                                data-delete-bill="${bill.id}"
-                                class="px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 transition"
-                              >
-                                Borrar
-                              </button>
-                            </div>
-                          </div>
-                        `;
-                      }).join('')
-                }
-              </section>
-            `
-            : `
-              <!-- Formulario nueva deuda -->
-              <section class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-card space-y-3">
-                <h2 class="text-base font-bold text-slate-900">Registrar deuda o compromiso</h2>
-                <form id="form-debt" class="space-y-2.5">
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <input
-                      type="text"
-                      id="debt-creditor"
-                      required
-                      placeholder="Acreedor o banco (ej. Banco / Familiar)"
-                      class="px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                    />
-                    <input
-                      type="text"
-                      id="debt-concept"
-                      placeholder="Concepto (ej. Préstamo, MSI)"
-                      class="px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                    />
-                  </div>
-                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <div>
-                      <label for="debt-balance" class="block text-[11px] font-semibold text-slate-600 mb-1">Saldo total ($)</label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        id="debt-balance"
-                        required
-                        placeholder="0.00"
-                        class="w-full px-3 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                      />
-                    </div>
-                    <div>
-                      <label for="debt-monthly" class="block text-[11px] font-semibold text-slate-600 mb-1">Cuota / Pago mín ($)</label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        id="debt-monthly"
-                        required
-                        placeholder="0.00"
-                        class="w-full px-3 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                      />
-                    </div>
-                    <div>
-                      <label for="debt-due" class="block text-[11px] font-semibold text-slate-600 mb-1">Próximo pago</label>
-                      <input
-                        type="date"
-                        id="debt-due"
-                        value="${defaultDateISO}"
-                        required
-                        class="w-full px-3 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                      />
-                    </div>
-                  </div>
-                  <button
-                    type="submit"
-                    class="w-full py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-semibold shadow-sm transition"
-                  >
-                    + Guardar deuda
-                  </button>
-                </form>
-              </section>
-
-              <!-- Listado de deudas -->
-              <section class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-card space-y-2.5">
-                <h3 class="text-sm font-bold text-slate-900">Control de deudas y cuotas</h3>
-                ${
-                  sortedDebts.length === 0
-                    ? `<p class="text-xs text-slate-500 py-4 text-center">No hay deudas registradas.</p>`
-                    : sortedDebts.map((debt) => {
-                        const dueObj = parseISODateLocal(debt.dueDate);
-                        const daysLeft = diffDays(dueObj, activeDate);
-                        const isSettled = Number(debt.totalBalance) <= 0;
-                        const badge = getUrgencyBadge(daysLeft, isSettled);
-                        return `
-                          <div class="p-3.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 space-y-2.5">
-                            <div class="flex items-start justify-between gap-2">
-                              <div class="min-w-0">
-                                <p class="text-sm font-bold text-slate-900">${escapeHTML(debt.creditor)}</p>
-                                <p class="text-xs text-slate-500">${escapeHTML(debt.concept || 'Deuda activa')}</p>
-                              </div>
-                              <span class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border ${badge.className}">
-                                ${badge.label}
-                              </span>
-                            </div>
-
-                            <div class="grid grid-cols-2 gap-2 text-xs bg-white p-2.5 rounded-xl border border-slate-200/60">
-                              <div>
-                                <span class="text-slate-500 block">Saldo pendiente</span>
-                                <strong class="text-sm text-slate-900">${moneyFormatter.format(debt.totalBalance)}</strong>
-                              </div>
-                              <div>
-                                <span class="text-slate-500 block">Cuota / Pago (${formatShortDateES(dueObj)})</span>
-                                <strong class="text-sm text-indigo-700">${moneyFormatter.format(debt.monthlyPayment)}</strong>
-                              </div>
-                            </div>
-
-                            <div class="flex items-center justify-end gap-2">
-                              ${
-                                !isSettled
-                                  ? `
-                                    <button
-                                      type="button"
-                                      data-pay-debt-installment="${debt.id}"
-                                      class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition"
-                                    >
-                                      Abonar cuota (${moneyFormatter.format(debt.monthlyPayment)})
-                                    </button>
-                                  `
-                                  : `<span class="text-xs font-bold text-emerald-700">¡Liquidada!</span>`
-                              }
-                              <button
-                                type="button"
-                                data-delete-debt="${debt.id}"
-                                class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold transition"
-                              >
-                                Eliminar
-                              </button>
-                            </div>
-                          </div>
-                        `;
-                      }).join('')
-                }
-              </section>
-            `
-        }
-      `;
-    }
-
-    /**
-     * Pestaña 5: TARJETAS DE CRÉDITO Y ESTRATEGIA DE USO POR FECHA
-     */
-    function renderTarjetasTab(container, activeDate) {
-      const rankedCards = getRecommendedCardsOrder(state.cards, activeDate);
-      const bestCard = rankedCards[0] || null;
-
-      const cardThemes = {
-        blue: 'from-blue-600 to-indigo-800',
-        purple: 'from-purple-600 to-fuchsia-900',
-        amber: 'from-amber-600 to-orange-800',
-        emerald: 'from-emerald-600 to-teal-800',
-        slate: 'from-slate-700 to-slate-900'
-      };
-
-      container.innerHTML = `
-        <!-- Recomendación dinámica según la fecha actual -->
-        <section class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-card space-y-3">
-          <div class="flex items-center justify-between">
-            <h2 class="text-base font-bold text-slate-900 flex items-center gap-1.5">
-              <span>💳</span>
-              <span>Cuál tarjeta usar hoy y cuándo cambiar</span>
-            </h2>
-          </div>
-
-          ${
-            rankedCards.length === 0
-              ? `<p class="text-xs text-slate-500">Agrega tus tarjetas abajo para calcular fechas de corte, días de financiamiento y rotación.</p>`
-              : `
-                <div class="rounded-2xl bg-indigo-50 border border-indigo-200 p-3.5 space-y-1.5">
-                  <p class="text-[11px] font-bold uppercase tracking-wider text-indigo-700">
-                    Recomendación para hoy (${formatShortDateES(activeDate)})
-                  </p>
-                  <p class="text-sm font-bold text-slate-900">
-                    Usa <span class="text-indigo-700">${escapeHTML(bestCard.name)}</span> para maximizar tu plazo.
-                  </p>
-                  <p class="text-xs text-slate-700 leading-relaxed">
-                    Su próximo corte es el <strong>${formatFullDateES(bestCard.nextCutoff)}</strong> (en ${bestCard.daysUntilCutoff} ${bestCard.daysUntilCutoff === 1 ? 'día' : 'días'})
-                    y tienes hasta el <strong>${formatShortDateES(bestCard.effectivePayDate)}</strong> (${bestCard.daysToPayIfUsedToday} días) para pagar lo que consumas hoy.
-                  </p>
-                </div>
-
-                <!-- Orden de rotación sugerido -->
-                <div class="space-y-1.5">
-                  <p class="text-xs font-bold text-slate-700">Orden sugerido de uso (de mayor a menor plazo):</p>
-                  ${rankedCards.map((c, idx) => {
-                    const isTop = idx === 0;
-                    const switchInfo =
-                      idx === 0 && rankedCards[1]
-                        ? `Cambiar a ${rankedCards[1].name} cerca del corte (${formatShortDateES(c.nextCutoff)})`
-                        : c.isCutoffToday
-                        ? 'Hoy es día de corte: evalúa si el cargo entra al nuevo ciclo'
-                        : `Corte en ${c.daysUntilCutoff}d (${formatShortDateES(c.nextCutoff)})`;
-
-                    return `
-                      <div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl border ${
-                        isTop ? 'bg-emerald-50/70 border-emerald-200' : 'bg-slate-50 border-slate-200/70'
-                      }">
-                        <div class="min-w-0">
-                          <p class="text-xs font-bold text-slate-900 truncate">
-                            #${idx + 1} ${escapeHTML(c.name)}
-                            ${isTop ? '<span class="ml-1 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px]">USAR HOY</span>' : ''}
-                          </p>
-                          <p class="text-[11px] text-slate-600 truncate">${escapeHTML(switchInfo)}</p>
-                        </div>
-                        <div class="text-right shrink-0">
-                          <span class="text-xs font-extrabold text-indigo-700 block">${c.daysToPayIfUsedToday}d</span>
-                          <span class="text-[10px] text-slate-500">hasta pago</span>
-                        </div>
-                      </div>
-                    `;
-                  }).join('')}
-                </div>
-              `
-          }
-        </section>
-
-        <!-- Formulario para registrar nueva tarjeta -->
-        <section class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-card space-y-3">
-          <h3 class="text-sm font-bold text-slate-900">Agregar tarjeta de crédito</h3>
-          <form id="form-card" class="space-y-2.5">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input
-                type="text"
-                id="card-name"
-                required
-                placeholder="Nombre (ej. BBVA Oro, Nu, Banorte)"
-                class="px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-              <select
-                id="card-color"
-                class="px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              >
-                <option value="blue">Color Azul</option>
-                <option value="purple">Color Morado</option>
-                <option value="amber">Color Dorado / Ámbar</option>
-                <option value="emerald">Color Verde</option>
-                <option value="slate">Color Oscuro</option>
-              </select>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label for="card-cutoff" class="block text-[11px] font-semibold text-slate-600 mb-1">Día de corte (1-31)</label>
-                <input
-                  type="number"
-                  min="1"
-                  max="31"
-                  id="card-cutoff"
-                  required
-                  placeholder="Ej. 15"
-                  class="w-full px-3 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-              <div>
-                <label for="card-due" class="block text-[11px] font-semibold text-slate-600 mb-1">Día límite pago (1-31)</label>
-                <input
-                  type="number"
-                  min="1"
-                  max="31"
-                  id="card-due"
-                  required
-                  placeholder="Ej. 5"
-                  class="w-full px-3 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label for="card-balance" class="block text-[11px] font-semibold text-slate-600 mb-1">Saldo actual ($)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  id="card-balance"
-                  placeholder="0.00"
-                  class="w-full px-3 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-              <div>
-                <label for="card-limit" class="block text-[11px] font-semibold text-slate-600 mb-1">Límite crédito ($)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  id="card-limit"
-                  placeholder="0.00"
-                  class="w-full px-3 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              class="w-full py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-semibold shadow-sm transition"
-            >
-              + Guardar tarjeta
-            </button>
-          </form>
-        </section>
-
-        <!-- Tarjetas visuales con sus fechas de corte y pago -->
-        <section class="space-y-3">
-          <h3 class="text-sm font-bold text-slate-900 px-1">Mis tarjetas registradas (${rankedCards.length})</h3>
-          ${
-            rankedCards.length === 0
-              ? `<div class="bg-white rounded-3xl p-5 border border-slate-200 text-center text-xs text-slate-500">Sin tarjetas aún.</div>`
-              : rankedCards.map((c) => {
-                  const grad = cardThemes[c.color] || cardThemes.blue;
-                  const dueBadge = getUrgencyBadge(c.daysUntilCalendarDue, false);
-                  return `
-                    <div class="rounded-3xl bg-gradient-to-br ${grad} text-white p-4 shadow-card space-y-3">
-                      <div class="flex items-start justify-between gap-2">
-                        <div>
-                          <p class="text-[11px] uppercase tracking-wider text-white/75 font-semibold">Tarjeta de crédito</p>
-                          <h4 class="text-lg font-extrabold">${escapeHTML(c.name)}</h4>
-                        </div>
-                        <button
-                          type="button"
-                          data-delete-card="${c.id}"
-                          class="px-2.5 py-1 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition"
-                        >
-                          Eliminar
-                        </button>
-                      </div>
-
-                      <div class="grid grid-cols-2 gap-2 bg-black/20 rounded-2xl p-3 text-xs">
-                        <div>
-                          <span class="text-white/75 block">Día de corte: <strong>${c.cutoffDay}</strong></span>
-                          <span class="font-bold text-white">
-                            Próximo corte: ${formatShortDateES(c.nextCutoff)} (${c.daysUntilCutoff}d)
-                          </span>
-                        </div>
-                        <div>
-                          <span class="text-white/75 block">Límite pago: <strong>${c.dueDay}</strong></span>
-                          <span class="font-bold text-white">
-                            Próximo pago: ${formatShortDateES(c.nextCalendarDue)} (${c.daysUntilCalendarDue}d)
-                          </span>
-                        </div>
-                      </div>
-
-                      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <div>
-                          <span class="text-white/80">Saldo: </span>
-                          <strong class="text-sm">${moneyFormatter.format(c.currentBalance || 0)}</strong>
-                          ${
-                            Number(c.creditLimit) > 0
-                              ? `<span class="text-white/70"> / ${moneyFormatter.format(c.creditLimit)}</span>`
-                              : ''
-                          }
-                        </div>
-                        <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white text-slate-900">
-                          Hasta ${c.daysToPayIfUsedToday}d para pagar hoy
-                        </span>
-                      </div>
-                    </div>
-                  `;
-                }).join('')
-          }
-        </section>
-      `;
-    }
-
-    /**
-     * Renderiza la vista completa de la pestaña activa.
-     */
-    function renderApp() {
-      updateHeaderAndNav();
-      const main = document.getElementById('main-content');
-      const activeDate = getActiveDate();
-
-      try {
-        if (state.activeTab === 'dia') {
-          renderDiaTab(main, activeDate);
-        } else if (state.activeTab === 'tareas') {
-          renderTareasTab(main, activeDate);
-        } else if (state.activeTab === 'pagos') {
-          renderPagosTab(main, activeDate);
-        } else if (state.activeTab === 'tarjetas') {
-          renderTarjetasTab(main, activeDate);
-        } else {
-          renderInicioTab(main, activeDate);
-        }
-      } catch (err) {
-        console.error('Error al renderizar vista:', err);
-        main.innerHTML = `
-          <div class="bg-white rounded-3xl p-5 border border-rose-200 text-rose-800 text-sm">
-            Ocurrió un error al mostrar esta vista. Intenta cambiar de pestaña o revisar tus datos.
           </div>
         `;
+      });
+
+      dayCasa.forEach(t => {
+        html += `
+          <div class="item ${t.done ? "done" : ""}">
+            <div>
+              <div class="item-title">${escapeHtml(t.titulo)}</div>
+              <div class="item-sub">${t.nota ? escapeHtml(t.nota) + " · " : ""}Frecuencia: ${t.freq}</div>
+            </div>
+            <div class="item-actions">
+              <button class="btn-secondary btn-sm" onclick="toggleCasa('${t.id}')">${t.done ? "Reabrir" : "Hecho"}</button>
+            </div>
+          </div>
+        `;
+      });
+
+      list.innerHTML = html || `<div class="item-sub">No hay tareas ni vencimientos registrados para esta fecha.</div>`;
+
+      const cardsBox = document.getElementById("dayCardsList");
+      if (!state.tarjetas.length) {
+        cardsBox.innerHTML = `<div class="item-sub">Aún no has agregado tarjetas de crédito.</div>`;
+        return;
       }
+
+      const activeYm = activeDate.slice(0, 7);
+      cardsBox.innerHTML = state.tarjetas.map(c => {
+        const st = cardStatusForDate(c, activeDate);
+        const msiMes = state.msi
+          .filter(m => m.tarjetaId === c.id)
+          .reduce((acc, m) => acc + getMsiStatsForYm(m, activeYm).cuota, 0);
+
+        return `
+          <div class="item">
+            <div>
+              <div class="item-title">${escapeHtml(c.nombre)}</div>
+              <div class="item-sub">${st.desc}${c.nota ? " · " + escapeHtml(c.nota) : ""}</div>
+              <div class="item-sub">Cargo MSI en ${formatMonthLabel(activeYm)}: <strong>${fmtMoney(msiMes)}</strong></div>
+              <span class="pill pill-${st.type}">${st.label}</span>
+            </div>
+          </div>
+        `;
+      }).join("");
     }
 
-    /**
-     * =========================================================================
-     * RESPALDO, IMPORTACIÓN Y GESTIÓN DE DATOS
-     * =========================================================================
-     */
-
-    function updateStorageStatsUI() {
-      const statsEl = document.getElementById('storage-stats-text');
-      const textareaEl = document.getElementById('json-backup-textarea');
-      if (statsEl) {
-        statsEl.textContent = `${state.tasks.length} tareas · ${state.bills.length} recibos · ${state.debts.length} deudas · ${state.cards.length} tarjetas · ${state.dailyNotes.length} notas por día.`;
+    function renderCasaTab() {
+      const box = document.getElementById("casaList");
+      if (!state.casa.length) {
+        box.innerHTML = `<div class="item-sub">Sin tareas registradas.</div>`;
+        return;
       }
-      if (textareaEl && document.activeElement !== textareaEl) {
-        const exportObj = {
-          exportedAt: new Date().toISOString(),
-          tasks: state.tasks,
-          bills: state.bills,
-          debts: state.debts,
-          cards: state.cards,
-          dailyNotes: state.dailyNotes
-        };
-        textareaEl.value = JSON.stringify(exportObj, null, 2);
-      }
+      box.innerHTML = state.casa.map(t => `
+        <div class="item ${t.done ? "done" : ""}">
+          <div>
+            <div class="item-title">${escapeHtml(t.titulo)}</div>
+            <div class="item-sub">Inicio: ${t.fecha} · Frecuencia: ${t.freq}${t.nota ? " · " + escapeHtml(t.nota) : ""}</div>
+          </div>
+          <div class="item-actions">
+            <button class="btn-secondary btn-sm" onclick="toggleCasa('${t.id}')">${t.done ? "Reabrir" : "Hecho"}</button>
+            <button class="btn-danger btn-sm" onclick="deleteItem('casa', '${t.id}')">Borrar</button>
+          </div>
+        </div>
+      `).join("");
     }
 
-    function exportJSONFile() {
-      try {
-        const dataStr = JSON.stringify(
-          {
-            exportedAt: new Date().toISOString(),
-            tasks: state.tasks,
-            bills: state.bills,
-            debts: state.debts,
-            cards: state.cards,
-            dailyNotes: state.dailyNotes
-          },
-          null,
-          2
-        );
-        const blob = new Blob([dataStr], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        const dateStamp = toISODateLocal(getRealTodayDate());
-        a.href = url;
-        a.download = `respaldo-recordatorios-${dateStamp}.json`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        showToast('Respaldo JSON descargado.', 'success');
-      } catch (err) {
-        console.error(err);
-        showToast('No se pudo generar el archivo JSON.', 'error');
+    function renderPagosTab() {
+      const box = document.getElementById("pagosList");
+      if (!state.pagos.length) {
+        box.innerHTML = `<div class="item-sub">No tienes recibos o deudas registradas.</div>`;
+        return;
       }
+
+      const sorted = [...state.pagos].sort((a, b) => a.vence.localeCompare(b.vence));
+      box.innerHTML = sorted.map(p => {
+        const diff = daysBetween(todayIso, p.vence);
+        let badgeText = "";
+        let badgeClass = "pill-info";
+
+        if (p.pagado) {
+          badgeText = "Pagado";
+          badgeClass = "pill-ok";
+        } else if (diff < 0) {
+          badgeText = `Vencido hace ${Math.abs(diff)} día(s)`;
+          badgeClass = "pill-danger";
+        } else if (diff === 0) {
+          badgeText = "Vence hoy";
+          badgeClass = "pill-danger";
+        } else if (diff <= 5) {
+          badgeText = `Quedan ${diff} día(s)`;
+          badgeClass = "pill-warn";
+        } else {
+          badgeText = `Quedan ${diff} día(s)`;
+          badgeClass = "pill-ok";
+        }
+
+        return `
+          <div class="item ${p.pagado ? "done" : ""}">
+            <div>
+              <div class="item-title">[${p.tipo.toUpperCase()}] ${escapeHtml(p.nombre)} — ${fmtMoney(p.monto)}</div>
+              <div class="item-sub">Vence: ${formatHumanDate(p.vence)}</div>
+              <span class="pill ${badgeClass}">${badgeText}</span>
+            </div>
+            <div class="item-actions">
+              <button class="btn-secondary btn-sm" onclick="togglePagado('${p.id}')">${p.pagado ? "Marcar pendiente" : "Marcar pagado"}</button>
+              <button class="btn-danger btn-sm" onclick="deleteItem('pagos', '${p.id}')">Borrar</button>
+            </div>
+          </div>
+        `;
+      }).join("");
     }
 
-    function importJSONString(jsonStr) {
-      try {
-        const parsed = JSON.parse(jsonStr);
-        if (!parsed || typeof parsed !== 'object') {
-          showToast('El formato JSON no es válido.', 'error');
-          return;
+    function renderTarjetasTab() {
+      // Poblar selector de tarjetas para MSI
+      const selectCard = document.getElementById("msiTarjeta");
+      const prevSelected = selectCard.value;
+      if (!state.tarjetas.length) {
+        selectCard.innerHTML = `<option value="">Primero agrega una tarjeta arriba</option>`;
+      } else {
+        selectCard.innerHTML = state.tarjetas
+          .map(c => `<option value="${c.id}">${escapeHtml(c.nombre)} (Corte día ${c.corte})</option>`)
+          .join("");
+        if (prevSelected && state.tarjetas.some(c => c.id === prevSelected)) {
+          selectCard.value = prevSelected;
         }
-        state.tasks = Array.isArray(parsed.tasks) ? parsed.tasks : [];
-        state.bills = Array.isArray(parsed.bills) ? parsed.bills : [];
-        state.debts = Array.isArray(parsed.debts) ? parsed.debts : [];
-        state.cards = Array.isArray(parsed.cards) ? parsed.cards : [];
-        state.dailyNotes = Array.isArray(parsed.dailyNotes) ? parsed.dailyNotes : [];
-        saveState();
-        renderApp();
-        showToast('Datos importados y guardados correctamente.', 'success');
-      } catch (err) {
-        console.error(err);
-        showToast('JSON inválido: revisa la estructura del archivo o texto.', 'error');
       }
-    }
 
-    /**
-     * =========================================================================
-     * EVENTOS DE INTERFAZ Y FORMULARIOS
-     * =========================================================================
-     */
-
-    function bindGlobalEvents() {
-      // Navegación inferior
-      document.querySelectorAll('.nav-tab').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          state.activeTab = btn.dataset.tab;
-          saveState();
-          renderApp();
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        });
-      });
-
-      // Cerrar toast
-      document.getElementById('toast-close').addEventListener('click', () => {
-        document.getElementById('toast-container').classList.add('hidden');
-      });
-
-      // Panel de simulación de fecha
-      const simPanel = document.getElementById('sim-date-panel');
-      document.getElementById('btn-toggle-sim').addEventListener('click', () => {
-        simPanel.classList.toggle('hidden');
-      });
-
-      document.getElementById('input-sim-date').addEventListener('change', (e) => {
-        const val = e.target.value;
-        if (!val) return;
-        const realTodayISO = toISODateLocal(getRealTodayDate());
-        state.simulatedDate = val === realTodayISO ? null : val;
-        state.selectedDayDate = val;
-        saveState();
-        renderApp();
-        showToast(
-          state.simulatedDate
-            ? `Fecha simulada cambiada a ${val}`
-            : 'Volviste a la fecha actual del dispositivo.',
-          'info'
-        );
-      });
-
-      document.getElementById('btn-reset-today').addEventListener('click', () => {
-        const realTodayISO = toISODateLocal(getRealTodayDate());
-        state.simulatedDate = null;
-        state.selectedDayDate = realTodayISO;
-        saveState();
-        renderApp();
-        showToast('Fecha restaurada a hoy.', 'success');
-      });
-
-      // Modal de respaldo / datos
-      const dataModal = document.getElementById('data-modal');
-      document.getElementById('btn-open-data').addEventListener('click', () => {
-        updateStorageStatsUI();
-        dataModal.classList.remove('hidden');
-      });
-
-      document.getElementById('btn-close-data').addEventListener('click', () => {
-        dataModal.classList.add('hidden');
-      });
-
-      dataModal.addEventListener('click', (e) => {
-        if (e.target === dataModal) {
-          dataModal.classList.add('hidden');
+      // Calcular totales de MSI este mes vs saldo total diferido restante
+      let totalDiferidoRestante = 0;
+      let pagoMsiEsteMes = 0;
+      state.msi.forEach(plan => {
+        const st = getMsiStatsForYm(plan, currentYm);
+        pagoMsiEsteMes += st.cuota;
+        if (monthDiff(plan.inicio, currentYm) < Number(plan.meses)) {
+          totalDiferidoRestante += st.remainingBalance;
         }
       });
 
-      document.getElementById('btn-export-json').addEventListener('click', exportJSONFile);
+      document.getElementById("cardsKpis").innerHTML = `
+        <div class="kpi">
+          <div class="kpi-label">Pago MSI este mes (${formatMonthLabel(currentYm)})</div>
+          <div class="kpi-val">${fmtMoney(pagoMsiEsteMes)}</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Saldo total diferido restante</div>
+          <div class="kpi-val">${fmtMoney(totalDiferidoRestante)}</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Planes MSI activos</div>
+          <div class="kpi-val">${state.msi.filter(m => monthDiff(m.inicio, currentYm) < Number(m.meses)).length}</div>
+        </div>
+      `;
 
-      document.getElementById('input-import-json').addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-          importJSONString(String(ev.target.result || ''));
-          e.target.value = '';
-        };
-        reader.onerror = () => {
-          showToast('Error al leer el archivo seleccionado.', 'error');
-        };
-        reader.readAsText(file);
-      });
-
-      document.getElementById('btn-copy-json').addEventListener('click', () => {
-        const ta = document.getElementById('json-backup-textarea');
-        if (!ta) return;
-        ta.select();
-        ta.setSelectionRange(0, 999999);
-        try {
-          document.execCommand('copy');
-          showToast('JSON copiado al portapapeles.', 'success');
-        } catch (err) {
-          showToast('Selecciona el texto y cópialo manualmente.', 'info');
-        }
-      });
-
-      document.getElementById('btn-load-textarea-json').addEventListener('click', () => {
-        const ta = document.getElementById('json-backup-textarea');
-        if (!ta || !ta.value.trim()) {
-          showToast('El cuadro de texto está vacío.', 'warning');
-          return;
-        }
-        importJSONString(ta.value.trim());
-      });
-
-      document.getElementById('btn-seed-demo').addEventListener('click', () => {
-        const demo = createDemoData(getActiveDate());
-        state.tasks = demo.tasks;
-        state.bills = demo.bills;
-        state.debts = demo.debts;
-        state.cards = demo.cards;
-        state.dailyNotes = demo.dailyNotes;
-        saveState();
-        updateStorageStatsUI();
-        renderApp();
-        showToast('Datos de ejemplo cargados.', 'success');
-      });
-
-      document.getElementById('btn-clear-all').addEventListener('click', () => {
-        state.tasks = [];
-        state.bills = [];
-        state.debts = [];
-        state.cards = [];
-        state.dailyNotes = [];
-        saveState();
-        updateStorageStatsUI();
-        renderApp();
-        showToast('Todos los registros fueron eliminados.', 'warning');
-      });
-
-      // Delegación de clicks dentro del área principal
-      document.getElementById('main-content').addEventListener('click', (e) => {
-        const target = e.target.closest('button');
-        if (!target) return;
-
-        // Saltar a otra pestaña desde accesos rápidos
-        if (target.dataset.jumpTab) {
-          state.activeTab = target.dataset.jumpTab;
-          if (target.dataset.subtab) {
-            state.paymentSubTab = target.dataset.subtab;
-          }
-          saveState();
-          renderApp();
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-          return;
-        }
-
-        // Navegación de días en pestaña "Por día"
-        if (target.id === 'btn-day-prev' || target.id === 'btn-day-next' || target.id === 'btn-day-go-active') {
-          const activeISO = toISODateLocal(getActiveDate());
-          if (target.id === 'btn-day-go-active') {
-            state.selectedDayDate = activeISO;
-          } else {
-            const currentSel = parseISODateLocal(state.selectedDayDate || activeISO);
-            const delta = target.id === 'btn-day-prev' ? -1 : 1;
-            state.selectedDayDate = toISODateLocal(addDays(currentSel, delta));
-          }
-          saveState();
-          renderApp();
-          return;
-        }
-
-        // Notas del día: completar / borrar
-        if (target.dataset.toggleNote) {
-          const note = state.dailyNotes.find((n) => n.id === target.dataset.toggleNote);
-          if (note) {
-            note.done = !note.done;
-            saveState();
-            renderApp();
-          }
-          return;
-        }
-        if (target.dataset.deleteNote) {
-          state.dailyNotes = state.dailyNotes.filter((n) => n.id !== target.dataset.deleteNote);
-          saveState();
-          renderApp();
-          showToast('Recordatorio eliminado.', 'info');
-          return;
-        }
-
-        // Tareas: filtros, completar, borrar
-        if (target.dataset.taskFilter) {
-          state.taskFilter = target.dataset.taskFilter;
-          saveState();
-          renderApp();
-          return;
-        }
-        if (target.dataset.toggleTask) {
-          const task = state.tasks.find((t) => t.id === target.dataset.toggleTask);
-          if (task) {
-            task.completed = !task.completed;
-            // Si se completa una tarea recurrente, programamos automáticamente la siguiente ocurrencia
-            if (task.completed && task.recurrence && task.recurrence !== 'ninguna') {
-              const baseD = parseISODateLocal(task.dueDate);
-              let nextD = baseD;
-              if (task.recurrence === 'diaria') nextD = addDays(baseD, 1);
-              else if (task.recurrence === 'semanal') nextD = addDays(baseD, 7);
-              else if (task.recurrence === 'mensual') {
-                nextD = buildClampedDate(baseD.getFullYear(), baseD.getMonth() + 1, baseD.getDate());
-              }
-              state.tasks.push({
-                id: uid(),
-                title: task.title,
-                area: task.area,
-                priority: task.priority,
-                dueDate: toISODateLocal(nextD),
-                recurrence: task.recurrence,
-                completed: false
-              });
-              showToast(`Tarea completada; próxima creada para ${formatShortDateES(nextD)}.`, 'success');
+      // Render tarjetas
+      const box = document.getElementById("tarjetasList");
+      if (!state.tarjetas.length) {
+        box.innerHTML = `<div class="item-sub">Agrega tus tarjetas para ver cuál conviene usar según la fecha.</div>`;
+      } else {
+        box.innerHTML = state.tarjetas.map(c => {
+          const st = cardStatusForDate(c, todayIso);
+          const cardPlans = state.msi.filter(m => m.tarjetaId === c.id);
+          const cuotaMes = cardPlans.reduce((s, p) => s + getMsiStatsForYm(p, currentYm).cuota, 0);
+          const saldoDif = cardPlans.reduce((s, p) => {
+            if (monthDiff(p.inicio, currentYm) < Number(p.meses)) {
+              return s + getMsiStatsForYm(p, currentYm).remainingBalance;
             }
-            saveState();
-            renderApp();
-          }
-          return;
-        }
-        if (target.dataset.deleteTask) {
-          state.tasks = state.tasks.filter((t) => t.id !== target.dataset.deleteTask);
-          saveState();
-          renderApp();
-          showToast('Tarea eliminada.', 'info');
-          return;
-        }
+            return s;
+          }, 0);
 
-        // Pagos: subpestañas, marcar pagado, borrar recibos
-        if (target.dataset.paymentSubtab) {
-          state.paymentSubTab = target.dataset.paymentSubtab;
-          saveState();
-          renderApp();
-          return;
-        }
-        if (target.dataset.toggleBill) {
-          const bill = state.bills.find((b) => b.id === target.dataset.toggleBill);
-          if (bill) {
-            bill.paid = !bill.paid;
-            saveState();
-            renderApp();
-            showToast(bill.paid ? 'Recibo marcado como pagado.' : 'Recibo marcado como pendiente.', 'success');
-          }
-          return;
-        }
-        if (target.dataset.deleteBill) {
-          state.bills = state.bills.filter((b) => b.id !== target.dataset.deleteBill);
-          saveState();
-          renderApp();
-          showToast('Recibo eliminado.', 'info');
-          return;
-        }
+          return `
+            <div class="item">
+              <div>
+                <div class="item-title">${escapeHtml(c.nombre)}</div>
+                <div class="item-sub">Corte: día ${c.corte} · Límite de pago: día ${c.limite}${c.nota ? " · " + escapeHtml(c.nota) : ""}</div>
+                <div class="item-sub">MSI este mes: <strong>${fmtMoney(cuotaMes)}</strong> · Diferido restante: <strong>${fmtMoney(saldoDif)}</strong></div>
+                <div class="item-sub">${st.desc}</div>
+                <span class="pill pill-${st.type}">${st.label}</span>
+              </div>
+              <div class="item-actions">
+                <button class="btn-danger btn-sm" onclick="deleteTarjeta('${c.id}')">Borrar</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
 
-        // Deudas: abonar cuota o eliminar
-        if (target.dataset.payDebtInstallment) {
-          const debt = state.debts.find((d) => d.id === target.dataset.payDebtInstallment);
-          if (debt) {
-            const quota = Math.max(0, Number(debt.monthlyPayment || 0));
-            debt.totalBalance = Math.max(0, Number(debt.totalBalance || 0) - quota);
-            const nextDue = buildClampedDate(
-              parseISODateLocal(debt.dueDate).getFullYear(),
-              parseISODateLocal(debt.dueDate).getMonth() + 1,
-              parseISODateLocal(debt.dueDate).getDate()
-            );
-            debt.dueDate = toISODateLocal(nextDue);
-            saveState();
-            renderApp();
-            showToast(`Abono aplicado. Nuevo saldo: ${moneyFormatter.format(debt.totalBalance)}.`, 'success');
-          }
-          return;
-        }
-        if (target.dataset.deleteDebt) {
-          state.debts = state.debts.filter((d) => d.id !== target.dataset.deleteDebt);
-          saveState();
-          renderApp();
-          showToast('Deuda eliminada.', 'info');
-          return;
-        }
+      // Render compras a meses
+      const msiBox = document.getElementById("msiList");
+      if (!state.msi.length) {
+        msiBox.innerHTML = `<div class="item-sub">No tienes compras a MSI registradas todavía.</div>`;
+      } else {
+        msiBox.innerHTML = state.msi.map(plan => {
+          const card = state.tarjetas.find(c => c.id === plan.tarjetaId);
+          const cardName = card ? card.nombre : "Tarjeta eliminada";
+          const st = getMsiStatsForYm(plan, currentYm);
+          const mensualidad = Number(plan.montoTotal) / Number(plan.meses);
+          const finished = monthDiff(plan.inicio, currentYm) >= Number(plan.meses);
 
-        // Tarjetas: eliminar
-        if (target.dataset.deleteCard) {
-          state.cards = state.cards.filter((c) => c.id !== target.dataset.deleteCard);
-          saveState();
-          renderApp();
-          showToast('Tarjeta eliminada.', 'info');
-          return;
-        }
-      });
+          return `
+            <div class="item ${finished ? "done" : ""}">
+              <div>
+                <div class="item-title">${escapeHtml(plan.concepto)} — ${fmtMoney(plan.montoTotal)} (${plan.meses} MSI)</div>
+                <div class="item-sub">Tarjeta: <strong>${escapeHtml(cardName)}</strong> · Mensualidad: <strong>${fmtMoney(mensualidad)}</strong> · Inicio: ${formatMonthLabel(plan.inicio)}</div>
+                <span class="pill ${finished ? "pill-ok" : "pill-info"}">
+                  ${finished ? "Concluido" : `Quedan ${st.remainingMonths} mes(es) · Restan ${fmtMoney(st.remainingBalance)}`}
+                </span>
+              </div>
+              <div class="item-actions">
+                <button class="btn-danger btn-sm" onclick="deleteItem('msi', '${plan.id}')">Borrar</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
 
-      // Cambio directo en input de fecha en pestaña "Por día"
-      document.getElementById('main-content').addEventListener('change', (e) => {
-        if (e.target && e.target.id === 'input-selected-day') {
-          if (e.target.value) {
-            state.selectedDayDate = e.target.value;
-            saveState();
-            renderApp();
-          }
-        }
-      });
-
-      // Envío de formularios dinámicos
-      document.getElementById('main-content').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const form = e.target;
-
-        // 1. Recordatorio puntual por día
-        if (form.id === 'form-daily-note') {
-          const titleEl = document.getElementById('daily-note-title');
-          const timeEl = document.getElementById('daily-note-time');
-          const title = titleEl ? titleEl.value.trim() : '';
-          if (!title) return;
-
-          state.dailyNotes.push({
-            id: uid(),
-            date: state.selectedDayDate || toISODateLocal(getActiveDate()),
-            title,
-            time: timeEl ? timeEl.value : '',
-            done: false
-          });
-          saveState();
-          renderApp();
-          showToast('Recordatorio agregado al día.', 'success');
-          return;
-        }
-
-        // 2. Tarea del hogar
-        if (form.id === 'form-task') {
-          const title = document.getElementById('task-title').value.trim();
-          const area = document.getElementById('task-area').value;
-          const priority = document.getElementById('task-priority').value;
-          const dueDate = document.getElementById('task-due').value;
-          const recurrence = document.getElementById('task-recurrence').value;
-          if (!title || !dueDate) return;
-
-          state.tasks.push({
-            id: uid(),
-            title,
-            area,
-            priority,
-            dueDate,
-            recurrence,
-            completed: false
-          });
-          saveState();
-          renderApp();
-          showToast('Tarea del hogar guardada.', 'success');
-          return;
-        }
-
-        // 3. Recibo por pagar
-        if (form.id === 'form-bill') {
-          const name = document.getElementById('bill-name').value.trim();
-          const amount = parseFloat(document.getElementById('bill-amount').value);
-          const dueDate = document.getElementById('bill-due').value;
-          const notes = document.getElementById('bill-notes').value.trim();
-          if (!name || isNaN(amount) || !dueDate) return;
-
-          state.bills.push({
-            id: uid(),
-            name,
-            amount,
-            dueDate,
-            notes,
-            paid: false
-          });
-          saveState();
-          renderApp();
-          showToast('Recibo agregado.', 'success');
-          return;
-        }
-
-        // 4. Deuda
-        if (form.id === 'form-debt') {
-          const creditor = document.getElementById('debt-creditor').value.trim();
-          const concept = document.getElementById('debt-concept').value.trim();
-          const totalBalance = parseFloat(document.getElementById('debt-balance').value);
-          const monthlyPayment = parseFloat(document.getElementById('debt-monthly').value);
-          const dueDate = document.getElementById('debt-due').value;
-          if (!creditor || isNaN(totalBalance) || isNaN(monthlyPayment) || !dueDate) return;
-
-          state.debts.push({
-            id: uid(),
-            creditor,
-            concept,
-            totalBalance,
-            monthlyPayment,
-            dueDate
-          });
-          saveState();
-          renderApp();
-          showToast('Deuda registrada.', 'success');
-          return;
-        }
-
-        // 5. Tarjeta de crédito
-        if (form.id === 'form-card') {
-          const name = document.getElementById('card-name').value.trim();
-          const color = document.getElementById('card-color').value;
-          const cutoffDay = parseInt(document.getElementById('card-cutoff').value, 10);
-          const dueDay = parseInt(document.getElementById('card-due').value, 10);
-          const currentBalance = parseFloat(document.getElementById('card-balance').value) || 0;
-          const creditLimit = parseFloat(document.getElementById('card-limit').value) || 0;
-
-          if (!name || isNaN(cutoffDay) || cutoffDay < 1 || cutoffDay > 31 || isNaN(dueDay) || dueDay < 1 || dueDay > 31) {
-            showToast('Revisa el nombre y que los días de corte y pago estén entre 1 y 31.', 'warning');
-            return;
-          }
-
-          state.cards.push({
-            id: uid(),
-            name,
-            color,
-            cutoffDay,
-            dueDay,
-            currentBalance,
-            creditLimit
-          });
-          saveState();
-          renderApp();
-          showToast(`Tarjeta "${name}" agregada.`, 'success');
-          return;
-        }
-      });
+      // Render proyección a 12 meses
+      renderMsiProjection();
     }
 
-    // Inicialización al cargar la página
-    window.addEventListener('DOMContentLoaded', () => {
-      loadState();
-      bindGlobalEvents();
-      renderApp();
+    function renderMsiProjection() {
+      const projBox = document.getElementById("msiProjectionBox");
+      if (!state.msi.length) {
+        projBox.innerHTML = `<div class="item-sub">Agrega una compra a MSI para ver la proyección de los próximos 12 meses.</div>`;
+        return;
+      }
+
+      const months12 = Array.from({ length: 12 }, (_, i) => addMonthsYm(currentYm, i));
+      const rows = months12.map((ym, index) => {
+        let totalMes = 0;
+        let detallePartes = [];
+
+        state.tarjetas.forEach(card => {
+          const subtotalCard = state.msi
+            .filter(m => m.tarjetaId === card.id)
+            .reduce((acc, plan) => acc + getMsiStatsForYm(plan, ym).cuota, 0);
+          if (subtotalCard > 0) {
+            totalMes += subtotalCard;
+            detallePartes.push(`${card.nombre}: ${fmtMoney(subtotalCard)}`);
+          }
+        });
+
+        // Incluir planes cuya tarjeta fue borrada
+        const orphanPlans = state.msi.filter(m => !state.tarjetas.some(c => c.id === m.tarjetaId));
+        if (orphanPlans.length) {
+          const orphanSum = orphanPlans.reduce((acc, plan) => acc + getMsiStatsForYm(plan, ym).cuota, 0);
+          if (orphanSum > 0) {
+            totalMes += orphanSum;
+            detallePartes.push(`Otras: ${fmtMoney(orphanSum)}`);
+          }
+        }
+
+        // Saldo diferido que quedará al cierre de ese mes (después de pagar la cuota de ese mes)
+        let saldoDiferidoCierreMes = 0;
+        state.msi.forEach(plan => {
+          const idx = monthDiff(plan.inicio, ym);
+          const meses = Number(plan.meses) || 1;
+          const mensualidad = (Number(plan.montoTotal) || 0) / meses;
+          if (idx < 0) {
+            saldoDiferidoCierreMes += Number(plan.montoTotal) || 0;
+          } else if (idx < meses) {
+            const cuotasRestantesTrasEsteMes = Math.max(0, meses - (idx + 1));
+            saldoDiferidoCierreMes += mensualidad * cuotasRestantesTrasEsteMes;
+          }
+        });
+
+        return `
+          <tr>
+            <td><strong>${index === 0 ? "Mes 1 (Actual)" : `Mes ${index + 1}`}</strong><br><span class="item-sub">${formatMonthLabel(ym)}</span></td>
+            <td><strong>${fmtMoney(totalMes)}</strong></td>
+            <td>${fmtMoney(saldoDiferidoCierreMes)}</td>
+            <td class="item-sub">${detallePartes.length ? escapeHtml(detallePartes.join(" · ")) : "Sin cargos MSI"}</td>
+          </tr>
+        `;
+      }).join("");
+
+      projBox.innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Mes</th>
+                <th>Pago MSI del mes</th>
+                <th>Saldo diferido al cierre</th>
+                <th>Desglose por tarjeta</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    window.toggleCasa = (id) => {
+      const item = state.casa.find(x => x.id === id);
+      if (item) { item.done = !item.done; saveState(); }
+    };
+
+    window.togglePagado = (id) => {
+      const item = state.pagos.find(x => x.id === id);
+      if (item) { item.pagado = !item.pagado; saveState(); }
+    };
+
+    window.deleteItem = (collection, id) => {
+      state[collection] = state[collection].filter(x => x.id !== id);
+      saveState();
+      showToast("Eliminado");
+    };
+
+    window.deleteTarjeta = (id) => {
+      state.tarjetas = state.tarjetas.filter(x => x.id !== id);
+      saveState();
+      showToast("Tarjeta eliminada");
+    };
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(`panel-${btn.dataset.tab}`).classList.add("active");
+      });
     });
+
+    document.getElementById("selectedDate").addEventListener("change", (e) => {
+      if (e.target.value) { activeDate = e.target.value; renderAll(); }
+    });
+
+    document.getElementById("btnGoToday").addEventListener("click", () => {
+      activeDate = todayIso;
+      renderAll();
+    });
+
+    document.getElementById("casaFecha").value = todayIso;
+    document.getElementById("pagoVence").value = todayIso;
+    document.getElementById("msiInicio").value = currentYm;
+
+    document.getElementById("formCasa").addEventListener("submit", (e) => {
+      e.preventDefault();
+      state.casa.push({
+        id: crypto.randomUUID(),
+        titulo: document.getElementById("casaTitulo").value.trim(),
+        fecha: document.getElementById("casaFecha").value,
+        freq: document.getElementById("casaFreq").value,
+        nota: document.getElementById("casaNota").value.trim(),
+        done: false
+      });
+      e.target.reset();
+      document.getElementById("casaFecha").value = activeDate;
+      saveState();
+      showToast("Tarea guardada");
+    });
+
+    document.getElementById("formPago").addEventListener("submit", (e) => {
+      e.preventDefault();
+      state.pagos.push({
+        id: crypto.randomUUID(),
+        tipo: document.getElementById("pagoTipo").value,
+        nombre: document.getElementById("pagoNombre").value.trim(),
+        monto: document.getElementById("pagoMonto").value,
+        vence: document.getElementById("pagoVence").value,
+        pagado: false
+      });
+      e.target.reset();
+      document.getElementById("pagoVence").value = todayIso;
+      saveState();
+      showToast("Recibo/deuda guardado");
+    });
+
+    document.getElementById("formTarjeta").addEventListener("submit", (e) => {
+      e.preventDefault();
+      state.tarjetas.push({
+        id: crypto.randomUUID(),
+        nombre: document.getElementById("cardNombre").value.trim(),
+        corte: Number(document.getElementById("cardCorte").value),
+        limite: Number(document.getElementById("cardLimite").value),
+        nota: document.getElementById("cardNota").value.trim()
+      });
+      e.target.reset();
+      saveState();
+      showToast("Tarjeta guardada");
+    });
+
+    document.getElementById("formMsi").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const tarjetaId = document.getElementById("msiTarjeta").value;
+      if (!tarjetaId) return showToast("Agrega una tarjeta primero");
+
+      state.msi.push({
+        id: crypto.randomUUID(),
+        tarjetaId,
+        concepto: document.getElementById("msiConcepto").value.trim(),
+        montoTotal: Number(document.getElementById("msiMontoTotal").value),
+        meses: Number(document.getElementById("msiMeses").value),
+        inicio: document.getElementById("msiInicio").value
+      });
+      e.target.reset();
+      document.getElementById("msiInicio").value = currentYm;
+      saveState();
+      showToast("Plan a meses guardado");
+    });
+
+    document.getElementById("btnExportJson").addEventListener("click", () => {
+      const json = JSON.stringify(state, null, 2);
+      document.getElementById("backupBox").value = json;
+      const blob = new Blob([json], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `respaldo-recordatorios-${todayIso}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("JSON descargado");
+    });
+
+    document.getElementById("btnCopyJson").addEventListener("click", async () => {
+      const json = JSON.stringify(state, null, 2);
+      document.getElementById("backupBox").value = json;
+      try {
+        await navigator.clipboard.writeText(json);
+        showToast("JSON copiado al portapapeles");
+      } catch {
+        showToast("JSON listo en el cuadro de texto");
+      }
+    });
+
+    document.getElementById("btnImportJson").addEventListener("click", () => {
+      const raw = document.getElementById("backupBox").value.trim();
+      if (!raw) return showToast("Pega un JSON primero");
+      try {
+        const parsed = JSON.parse(raw);
+        state = {
+          casa: Array.isArray(parsed.casa) ? parsed.casa : [],
+          pagos: Array.isArray(parsed.pagos) ? parsed.pagos : [],
+          tarjetas: Array.isArray(parsed.tarjetas) ? parsed.tarjetas : [],
+          msi: Array.isArray(parsed.msi) ? parsed.msi : []
+        };
+        saveState();
+        showToast("Respaldo importado");
+      } catch {
+        showToast("JSON inválido");
+      }
+    });
+
+    document.getElementById("btnClearAll").addEventListener("click", () => {
+      if (confirm("¿Borrar todos los datos guardados en este navegador?")) {
+        state = { casa: [], pagos: [], tarjetas: [], msi: [] };
+        saveState();
+        showToast("Datos borrados");
+      }
+    });
+
+    renderAll();
   </script>
 </body>
 </html>
