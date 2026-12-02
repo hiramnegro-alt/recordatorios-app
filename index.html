@@ -96,9 +96,9 @@
       <div class="flex items-center justify-between gap-2">
         <div class="min-w-0">
           <div class="flex items-center gap-2">
-            <span class="inline-flex h-7 w-7 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm shrink-0">
+            <span id="header-icon-badge" class="inline-flex h-7 w-7 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm shrink-0">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
               </svg>
             </span>
             <h1 id="header-title" class="text-lg font-bold tracking-tight text-slate-900 truncate">
@@ -211,19 +211,57 @@
       { name: 'Rosa Neón', hex: '#db2777' }
     ];
 
+    // Colores estilo apps para suscripciones activas
+    const SUB_COLOR_PRESETS = [
+      { name: 'Rojo App', hex: '#ef4444' },
+      { name: 'Esmeralda App', hex: '#10b981' },
+      { name: 'Índigo App', hex: '#6366f1' },
+      { name: 'Naranja App', hex: '#f97316' },
+      { name: 'Cian App', hex: '#06b6d4' },
+      { name: 'Fucsia App', hex: '#ec4899' },
+      { name: 'Carbón App', hex: '#18181b' },
+      { name: 'Violeta App', hex: '#8b5cf6' }
+    ];
+
     // Estado global de la aplicación
     let state = {
       activeTab: 'inicio',
       tareasFilter: 'pendientes', // 'todas' | 'pendientes' | 'cumplidas'
+      tareasLocationFilter: 'todas', // filtro por locación de la casa
       mandadoSubTab: 'falta',     // 'falta' | 'inventario'
+      mandadoLugarFilter: 'todos', // filtro por lugar de compra
       selectedMonth: getCurrentYearMonth(), // 'YYYY-MM' para compras mensuales
       lastSavedAt: null,
+      // Estado de acordeones desplegables en Inicio
+      inicioOpen: {
+        recibos: true,
+        tarjetas: true,
+        tareas: true,
+        mandado: false,
+        deudas: false
+      },
+      // Estado de acordeones desplegables en Tarjetas
+      tarjetasOpen: {
+        credito: true,
+        debito: true,
+        saldoMes: true,
+        deudasMeses: true
+      },
       data: {
         tareas: [],
         mandado: [],
         inventario: [],
         recibos: [],
+        suscripciones: [],
         tarjetas: [],
+        debito: {
+          nombre: 'Tarjeta de Débito',
+          color: '#2563eb',
+          saldo: 0,
+          nota: '',
+          movimientos: [],
+          cuentas: []
+        },
         deudasMeses: [],
         comprasMensuales: []
       }
@@ -234,196 +272,169 @@
     // --------------------------------------------------------------------------
 
     /**
-     * Obtiene la fecha local actual como objeto Date normalizado a 00:00:00
+     * Normaliza las cuentas de débito y efectivo para mantener compatibilidad con datos previos
      */
-    function getTodayDate() {
-      const now = new Date();
-      return new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    }
+    function normalizeDebitoAndCash(existingDebito) {
+      const baseName = existingDebito?.nombre || 'Tarjeta de Débito';
+      const baseSaldo = Number(existingDebito?.saldo) || 0;
+      const baseColor = existingDebito?.color && existingDebito.color !== '#059669'
+        ? existingDebito.color
+        : '#2563eb';
+      const movimientos = Array.isArray(existingDebito?.movimientos) ? existingDebito.movimientos : [];
+      let cuentas = Array.isArray(existingDebito?.cuentas) ? existingDebito.cuentas : [];
 
-    /**
-     * Convierte una cadena 'YYYY-MM-DD' a Date local a las 00:00:00
-     */
-    function parseISODateLocal(isoStr) {
-      if (!isoStr || typeof isoStr !== 'string') return null;
-      const parts = isoStr.split('-');
-      if (parts.length !== 3) return null;
-      const y = parseInt(parts[0], 10);
-      const m = parseInt(parts[1], 10) - 1;
-      const d = parseInt(parts[2], 10);
-      if (isNaN(y) || isNaN(m) || isNaN(d)) return null;
-      return new Date(y, m, d);
-    }
-
-    /**
-     * Formatea un Date local a 'YYYY-MM-DD'
-     */
-    function toISODateLocal(dateObj) {
-      const y = dateObj.getFullYear();
-      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-      const d = String(dateObj.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
-    }
-
-    /**
-     * Obtiene el mes actual en formato 'YYYY-MM'
-     */
-    function getCurrentYearMonth() {
-      const now = new Date();
-      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    }
-
-    /**
-     * Formatea 'YYYY-MM' a español legible (ej. "Diciembre 2026")
-     */
-    function formatYearMonthES(ym) {
-      if (!ym) return '';
-      const [y, m] = ym.split('-').map(Number);
-      const d = new Date(y, (m || 1) - 1, 1);
-      const text = d.toLocaleDateString('es-MX', { month: 'long', year: 'numeric' });
-      return text.charAt(0).toUpperCase() + text.slice(1);
-    }
-
-    /**
-     * Formatea una fecha 'YYYY-MM-DD' a formato corto en español (ej. "2 dic 2026")
-     */
-    function formatShortDateES(isoStr) {
-      const d = parseISODateLocal(isoStr);
-      if (!d) return '';
-      return d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
-    }
-
-    /**
-     * Calcula diferencia en días enteros entre dos fechas (d2 - d1)
-     */
-    function diffDays(date1, date2) {
-      const msPerDay = 1000 * 60 * 60 * 24;
-      const utc1 = Date.UTC(date1.getFullYear(), date1.getMonth(), date1.getDate());
-      const utc2 = Date.UTC(date2.getFullYear(), date2.getMonth(), date2.getDate());
-      return Math.round((utc2 - utc1) / msPerDay);
-    }
-
-    /**
-     * Formatea moneda en MXN (o genérica limpia)
-     */
-    function formatMoney(amount) {
-      const num = Number(amount) || 0;
-      return num.toLocaleString('es-MX', {
-        style: 'currency',
-        currency: 'MXN',
-        minimumFractionDigits: num % 1 === 0 ? 0 : 2,
-        maximumFractionDigits: 2
-      });
-    }
-
-    /**
-     * Escapa texto HTML para evitar inyección accidental
-     */
-    function escapeHTML(str) {
-      if (!str) return '';
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-    }
-
-    /**
-     * Genera un ID único
-     */
-    function generateId(prefix = 'id') {
-      return `${prefix}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-    }
-
-    /**
-     * Determina si un color hexadecimal es claro u oscuro para elegir texto negro o blanco
-     */
-    function isLightColor(hex) {
-      if (!hex || !hex.startsWith('#')) return false;
-      let clean = hex.replace('#', '');
-      if (clean.length === 3) {
-        clean = clean.split('').map(c => c + c).join('');
+      if (cuentas.length === 0) {
+        cuentas = [
+          {
+            id: generateId('deb'),
+            tipo: 'debito',
+            nombre: baseName,
+            color: baseColor,
+            saldo: baseSaldo
+          },
+          {
+            id: generateId('csh'),
+            tipo: 'efectivo',
+            nombre: 'Efectivo',
+            color: '#0284c7',
+            saldo: 0
+          }
+        ];
       }
-      const r = parseInt(clean.substring(0, 2), 16);
-      const g = parseInt(clean.substring(2, 4), 16);
-      const b = parseInt(clean.substring(4, 6), 16);
-      const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-      return luminance > 0.65;
-    }
 
-    // --------------------------------------------------------------------------
-    // NOTIFICACIONES TOAST Y PERSISTENCIA (LOCALSTORAGE)
-    // --------------------------------------------------------------------------
+      const totalSaldo = cuentas.reduce((sum, acc) => sum + (Number(acc.saldo) || 0), 0);
+      const firstDebito = cuentas.find(a => a.tipo !== 'efectivo') || cuentas[0];
 
-    function showToast(message, type = 'info') {
-      const container = document.getElementById('toast-container');
-      if (!container) return;
-
-      const palette = {
-        success: 'bg-emerald-900 text-white border-emerald-700',
-        warning: 'bg-amber-900 text-white border-amber-700',
-        danger: 'bg-rose-900 text-white border-rose-700',
-        info: 'bg-slate-900 text-white border-slate-700'
+      return {
+        nombre: firstDebito ? firstDebito.nombre : baseName,
+        color: firstDebito ? (firstDebito.color || '#2563eb') : '#2563eb',
+        saldo: Number(totalSaldo.toFixed(2)),
+        nota: existingDebito?.nota || '',
+        movimientos,
+        cuentas
       };
-
-      const toast = document.createElement('div');
-      toast.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-xl text-xs sm:text-sm font-medium flex items-center justify-between gap-3 animate-modal ${palette[type] || palette.info}`;
-      toast.innerHTML = `<span>${escapeHTML(message)}</span>`;
-
-      container.appendChild(toast);
-
-      setTimeout(() => {
-        toast.style.opacity = '0';
-        toast.style.transform = 'translateY(-6px)';
-        toast.style.transition = 'all 0.2s ease';
-        setTimeout(() => toast.remove(), 220);
-      }, 2600);
     }
 
     /**
-     * Guarda el estado actual en localStorage con manejo de errores
+     * Formatea el intervalo preestablecido de días de uso de una tarjeta
      */
-    function saveState() {
-      try {
-        state.lastSavedAt = new Date().toISOString();
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          tareas: state.data.tareas,
-          mandado: state.data.mandado,
-          inventario: state.data.inventario,
-          recibos: state.data.recibos,
-          tarjetas: state.data.tarjetas,
-          deudasMeses: state.data.deudasMeses,
-          comprasMensuales: state.data.comprasMensuales,
-          selectedMonth: state.selectedMonth,
-          lastSavedAt: state.lastSavedAt
-        }));
-        updateBadges();
-      } catch (err) {
-        console.error('Error guardando en localStorage:', err);
-        showToast('No se pudo guardar localmente (verifica espacio o modo privado).', 'warning');
+    function formatUsageInterval(card) {
+      const mode = card?.usoModo || (card?.diasUso ? 'custom' : 'all');
+      if (mode === 'all') {
+        return 'Todos los días del mes';
       }
+      if (mode === 'range') {
+        const ini = Math.min(31, Math.max(1, parseInt(card.usoDiaInicio, 10) || 1));
+        const fin = Math.min(31, Math.max(1, parseInt(card.usoDiaFin, 10) || 31));
+        return ini <= fin ? `Del día ${ini} al día ${fin}` : `Del día ${ini} al ${fin} (fin/inicio de mes)`;
+      }
+      if (mode === 'after_cut') {
+        const corte = Math.min(31, Math.max(1, parseInt(card.diaCorte, 10) || 1));
+        const nextD = corte >= 31 ? 1 : corte + 1;
+        return `Día ${nextD} al día 20 (tras corte)`;
+      }
+      return card?.diasUso || 'Todos los días del mes';
+    }
+
+    /**
+     * Indica si el día actual está dentro del intervalo de uso preestablecido de la tarjeta
+     */
+    function isDayInCardUsageInterval(card, currentDay) {
+      const mode = card?.usoModo || 'all';
+      if (mode === 'all') return true;
+      if (mode === 'range') {
+        const ini = Math.min(31, Math.max(1, parseInt(card.usoDiaInicio, 10) || 1));
+        const fin = Math.min(31, Math.max(1, parseInt(card.usoDiaFin, 10) || 31));
+        if (ini <= fin) {
+          return currentDay >= ini && currentDay <= fin;
+        }
+        return currentDay >= ini || currentDay <= fin;
+      }
+      if (mode === 'after_cut') {
+        const corte = Math.min(31, Math.max(1, parseInt(card.diaCorte, 10) || 1));
+        const daysAfter = currentDay > corte ? currentDay - corte : 0;
+        return currentDay > corte && daysAfter <= 18;
+      }
+      return true;
+    }
+
+    /**
+     * Ajusta el crédito disponible de una tarjeta vinculada al realizar compras o pagos
+     */
+    function adjustCardAvailableCredit(cardId, deltaAvailable) {
+      if (!cardId || !deltaAvailable) return;
+      const card = state.data.tarjetas.find(c => c.id === cardId);
+      if (!card) return;
+
+      const currentDisp = getCardAvailableCredit(card);
+      let nextDisp = Number((currentDisp + deltaAvailable).toFixed(2));
+      if (card.limite !== null && card.limite !== undefined && card.limite !== '') {
+        const lim = Number(card.limite) || 0;
+        nextDisp = Math.min(lim, Math.max(0, nextDisp));
+        card.saldo = Math.max(0, Number((lim - nextDisp).toFixed(2)));
+      } else {
+        nextDisp = Math.max(0, nextDisp);
+        card.saldo = Math.max(0, Number(((Number(card.saldo) || 0) - deltaAvailable).toFixed(2)));
+      }
+      card.creditoDisponible = nextDisp;
     }
 
     /**
      * Carga datos desde localStorage; si no existen o están vacíos, carga datos de ejemplo útiles
+     * y normaliza estructuras previas sin perder información.
      */
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
+          const existingDebito = parsed.debito && typeof parsed.debito === 'object' ? parsed.debito : {};
           state.data = {
-            tareas: Array.isArray(parsed.tareas) ? parsed.tareas : [],
-            mandado: Array.isArray(parsed.mandado) ? parsed.mandado : [],
+            tareas: Array.isArray(parsed.tareas) ? parsed.tareas.map(t => ({
+              ...t,
+              repetibilidad: t.repetibilidad || 'ninguna',
+              espacio: t.espacio || 'General'
+            })) : [],
+            mandado: Array.isArray(parsed.mandado) ? parsed.mandado.map(m => ({
+              ...m,
+              lugar: m.lugar || 'Walmart'
+            })) : [],
             inventario: Array.isArray(parsed.inventario) ? parsed.inventario : [],
-            recibos: Array.isArray(parsed.recibos) ? parsed.recibos : [],
-            tarjetas: Array.isArray(parsed.tarjetas) ? parsed.tarjetas : [],
+            recibos: Array.isArray(parsed.recibos) ? parsed.recibos.map(r => ({
+              ...r,
+              domiciliado: Boolean(r.domiciliado),
+              tarjetaDomiciliada: r.tarjetaDomiciliada || ''
+            })) : [],
+            suscripciones: Array.isArray(parsed.suscripciones) ? parsed.suscripciones : [],
+            tarjetas: Array.isArray(parsed.tarjetas) ? parsed.tarjetas.map(c => {
+              const limiteNum = c.limite !== undefined && c.limite !== null && c.limite !== '' ? Number(c.limite) : null;
+              const saldoNum = c.saldo !== undefined && c.saldo !== null && c.saldo !== '' ? Number(c.saldo) : 0;
+              const disponibleNum = c.creditoDisponible !== undefined && c.creditoDisponible !== null && c.creditoDisponible !== ''
+                ? Number(c.creditoDisponible)
+                : (limiteNum !== null ? Math.max(0, limiteNum - saldoNum) : null);
+              return {
+                ...c,
+                saldo: saldoNum,
+                creditoDisponible: disponibleNum,
+                fechaLimitePago: c.fechaLimitePago || '',
+                usoModo: c.usoModo || 'all',
+                usoDiaInicio: c.usoDiaInicio || 1,
+                usoDiaFin: c.usoDiaFin || 15,
+                diasUso: c.diasUso || ''
+              };
+            }) : [],
+            debito: normalizeDebitoAndCash(existingDebito),
             deudasMeses: Array.isArray(parsed.deudasMeses) ? parsed.deudasMeses : [],
             comprasMensuales: Array.isArray(parsed.comprasMensuales) ? parsed.comprasMensuales : []
           };
           if (parsed.selectedMonth) {
             state.selectedMonth = parsed.selectedMonth;
+          }
+          if (parsed.inicioOpen && typeof parsed.inicioOpen === 'object') {
+            state.inicioOpen = { ...state.inicioOpen, ...parsed.inicioOpen };
+          }
+          if (parsed.tarjetasOpen && typeof parsed.tarjetasOpen === 'object') {
+            state.tarjetasOpen = { ...state.tarjetasOpen, ...parsed.tarjetasOpen };
           }
           state.lastSavedAt = parsed.lastSavedAt || null;
           return;
@@ -444,8 +455,15 @@
       const arrivalRecent = new Date(today);
       arrivalRecent.setDate(today.getDate() - 3); // Llegó hace 3 días (activo para pagar)
 
+      const arrivalDomiciliado1Dia = new Date(today);
+      // Plazo de 12 días llegando hace 11 días => vence mañana (1 día antes)
+      arrivalDomiciliado1Dia.setDate(today.getDate() - 11);
+
       const arrivalUpcoming = new Date(today);
       arrivalUpcoming.setDate(today.getDate() + 4); // Llega en 4 días
+
+      const subDate = new Date(today);
+      subDate.setDate(today.getDate() + 6);
 
       const currentYM = getCurrentYearMonth();
 
@@ -456,6 +474,7 @@
             titulo: 'Lavar ropa blanca y tender',
             espacio: 'Lavandería',
             prioridad: 'alta',
+            repetibilidad: 'semanal',
             completada: false,
             nota: 'Revisar etiquetas antes de centrifugar',
             creadaEn: toISODateLocal(today)
@@ -465,6 +484,7 @@
             titulo: 'Limpiar refrigerador y revisar caducidades',
             espacio: 'Cocina',
             prioridad: 'media',
+            repetibilidad: 'ninguna',
             completada: false,
             nota: '',
             creadaEn: toISODateLocal(today)
@@ -474,15 +494,16 @@
             titulo: 'Sacar basura orgánica',
             espacio: 'Patio',
             prioridad: 'alta',
+            repetibilidad: 'diaria',
             completada: true,
             nota: '',
             creadaEn: toISODateLocal(today)
           }
         ],
         mandado: [
-          { id: generateId('man'), nombre: 'Tortillas de maíz', cantidad: '1 kg', comprado: false },
-          { id: generateId('man'), nombre: 'Jitomate saladet', cantidad: '1 kg', comprado: false },
-          { id: generateId('man'), nombre: 'Huevo', cantidad: '1 tapa', comprado: true }
+          { id: generateId('man'), nombre: 'Tortillas de maíz', cantidad: '1 kg', lugar: 'Walmart', comprado: false },
+          { id: generateId('man'), nombre: 'Jitomate saladet', cantidad: '1 kg', lugar: 'Smart', comprado: false },
+          { id: generateId('man'), nombre: 'Huevo', cantidad: '1 tapa', lugar: 'Costco', comprado: true }
         ],
         inventario: [
           { id: generateId('inv'), nombre: 'Aceite de cocina', estado: 'Queda poco', nota: 'Despensa' },
@@ -498,16 +519,49 @@
             fechaLlegada: toISODateLocal(arrivalRecent),
             diasParaPagar: 14,
             pagado: false,
+            domiciliado: false,
+            tarjetaDomiciliada: '',
             nota: 'Pagar en app o supermercado'
           },
           {
             id: generateId('rec'),
             nombre: 'Internet y Telefonía',
             monto: 549,
+            fechaLlegada: toISODateLocal(arrivalDomiciliado1Dia),
+            diasParaPagar: 12,
+            pagado: false,
+            domiciliado: true,
+            tarjetaDomiciliada: 'Tarjeta Azul Principal',
+            nota: 'Cargo automático programado'
+          },
+          {
+            id: generateId('rec'),
+            nombre: 'Agua Potable',
+            monto: 240,
             fechaLlegada: toISODateLocal(arrivalUpcoming),
             diasParaPagar: 10,
             pagado: false,
-            nota: 'Cargo mensual hogar'
+            domiciliado: false,
+            tarjetaDomiciliada: '',
+            nota: 'Mensual hogar'
+          }
+        ],
+        suscripciones: [
+          {
+            id: generateId('sub'),
+            nombre: 'Música en Streaming',
+            monto: 129,
+            fechaCobro: toISODateLocal(subDate),
+            color: '#10b981',
+            nota: 'Plan familiar'
+          },
+          {
+            id: generateId('sub'),
+            nombre: 'Nube / Almacenamiento',
+            monto: 49,
+            fechaCobro: toISODateLocal(today),
+            color: '#6366f1',
+            nota: 'Respaldo fotos'
           }
         ],
         tarjetas: [
@@ -516,18 +570,72 @@
             nombre: 'Tarjeta Azul Principal',
             color: '#4f46e5',
             diaCorte: 5,
+            fechaLimitePago: 'Día 25 de cada mes',
+            usoModo: 'range',
+            usoDiaInicio: 1,
+            usoDiaFin: 15,
+            diasUso: 'Del día 1 al día 15',
             limite: 35000,
-            nota: 'Ideal justo después del día 5 para tener ~45 días de financiamiento'
+            saldo: 6200,
+            creditoDisponible: 28800,
+            nota: 'Ideal en la primera quincena y tras el corte del día 5'
           },
           {
             id: generateId('crd'),
             nombre: 'Tarjeta Negra Compras',
             color: '#1e293b',
             diaCorte: 20,
+            fechaLimitePago: 'Día 10 del mes siguiente',
+            usoModo: 'range',
+            usoDiaInicio: 16,
+            usoDiaFin: 31,
+            diasUso: 'Del día 16 al día 31',
             limite: 50000,
-            nota: 'Buena opción en la primera quincena si la Azul está próxima a cortar'
+            saldo: 11500,
+            creditoDisponible: 38500,
+            nota: 'Buena opción en la segunda quincena'
           }
         ],
+        debito: {
+          nombre: 'Débito Nómina / Casa',
+          color: '#2563eb',
+          saldo: 8450,
+          nota: 'Disponible para mandado y pagos directos',
+          cuentas: [
+            {
+              id: generateId('deb'),
+              tipo: 'debito',
+              nombre: 'Débito Nómina / Casa',
+              color: '#2563eb',
+              saldo: 7200
+            },
+            {
+              id: generateId('csh'),
+              tipo: 'efectivo',
+              nombre: 'Efectivo en cartera',
+              color: '#0284c7',
+              saldo: 1250
+            }
+          ],
+          movimientos: [
+            {
+              id: generateId('mov'),
+              tipo: 'abono',
+              monto: 10000,
+              concepto: 'Depósito inicial / quincena',
+              fecha: toISODateLocal(today),
+              saldoRestante: 10000
+            },
+            {
+              id: generateId('mov'),
+              tipo: 'cargo',
+              monto: 1550,
+              concepto: 'Supermercado y verdura',
+              fecha: toISODateLocal(today),
+              saldoRestante: 8450
+            }
+          ]
+        },
         deudasMeses: [
           {
             id: generateId('msi'),
@@ -536,7 +644,8 @@
             montoTotal: 7200,
             mesesTotales: 12,
             mesesPagados: 4,
-            pagada: false
+            pagada: false,
+            sumarMesActual: true
           },
           {
             id: generateId('msi'),
@@ -545,7 +654,8 @@
             montoTotal: 1800,
             mesesTotales: 6,
             mesesPagados: 6,
-            pagada: true
+            pagada: true,
+            sumarMesActual: false
           }
         ],
         comprasMensuales: [
@@ -579,111 +689,29 @@
     }
 
     // --------------------------------------------------------------------------
-    // LÓGICA INTELIGENTE DE RECORDATORIOS (RECIBOS Y TARJETAS)
+    // LÓGICA INTELIGENTE DE RECORDATORIOS (RECIBOS, SUSCRIPCIONES Y TARJETAS)
     // --------------------------------------------------------------------------
 
     /**
-     * Evalúa el estado de un recibo respecto a la fecha de hoy:
-     * - Si pagado === true: estado 'pagado' (no genera alerta activa)
-     * - Si hoy >= fechaLlegada y hoy <= fechaVencimiento: estado 'activo' (en ventana de pago)
-     * - Si hoy > fechaVencimiento: estado 'vencido' (vencido sin pagar, sigue alertando)
-     * - Si hoy < fechaLlegada: estado 'programado' (aún no llega, pero se muestra en lista de recibos)
-     */
-    function evaluateReceipt(recibo, today = getTodayDate()) {
-      const llegada = parseISODateLocal(recibo.fechaLlegada);
-      const dias = Math.max(1, parseInt(recibo.diasParaPagar, 10) || 1);
-
-      if (!llegada) {
-        return {
-          status: recibo.pagado ? 'pagado' : 'pendiente',
-          vencimiento: null,
-          diasRestantes: null,
-          isAlert: !recibo.pagado,
-          label: recibo.pagado ? 'Pagado' : 'Pendiente'
-        };
-      }
-
-      // El día de llegada cuenta como día 1 de disponibilidad, venciendo tras (dias - 1) días adicionales
-      const vencimiento = new Date(llegada.getFullYear(), llegada.getMonth(), llegada.getDate() + (dias - 1));
-      const diasParaVencer = diffDays(today, vencimiento);
-      const diasDesdeLlegada = diffDays(llegada, today);
-
-      if (recibo.pagado) {
-        return {
-          status: 'pagado',
-          vencimiento,
-          diasRestantes: diasParaVencer,
-          isAlert: false,
-          label: 'Pagado'
-        };
-      }
-
-      if (today < llegada) {
-        const faltanLlegar = diffDays(today, llegada);
-        return {
-          status: 'programado',
-          vencimiento,
-          diasRestantes: diasParaVencer,
-          isAlert: false,
-          label: faltanLlegar === 1 ? 'Llega mañana' : `Llega en ${faltanLlegar} días`
-        };
-      }
-
-      if (today > vencimiento) {
-        const diasVencido = Math.abs(diasParaVencer);
-        return {
-          status: 'vencido',
-          vencimiento,
-          diasRestantes: diasParaVencer,
-          isAlert: true,
-          label: `Vencido hace ${diasVencido} ${diasVencido === 1 ? 'día' : 'días'} · ¡Aún sin pagar!`
-        };
-      }
-
-      // Dentro de la ventana activa [llegada .. vencimiento]
-      let msg = '';
-      if (diasParaVencer === 0) {
-        msg = '¡Vence HOY! Pagar antes de que cierre el plazo';
-      } else if (diasParaVencer === 1) {
-        msg = 'Vence mañana (queda 1 día de plazo)';
-      } else {
-        msg = `En periodo de pago · Quedan ${diasParaVencer} días (llegó hace ${Math.max(0, diasDesdeLlegada)} d)`;
-      }
-
-      return {
-        status: 'activo',
-        vencimiento,
-        diasRestantes: diasParaVencer,
-        isAlert: true,
-        label: msg
-      };
-    }
-
-    /**
-     * Calcula qué tarjeta de crédito conviene usar hoy según el día del mes actual
-     * y el día de corte de cada tarjeta registrada.
+     * Calcula qué tarjeta conviene usar hoy según el día del mes, intervalo preestablecido
+     * de uso, fechas de corte e incluye siempre la tarjeta de débito si tiene saldo disponible.
      */
     function getCardRecommendationForToday(today = getTodayDate()) {
       const tarjetas = state.data.tarjetas;
-      if (!tarjetas || tarjetas.length === 0) {
-        return {
-          bestCard: null,
-          summary: 'Agrega tus tarjetas de crédito y su día de corte para recibir sugerencias según la fecha de hoy.',
-          items: []
-        };
-      }
-
+      const debitoSaldo = Number(state.data.debito?.saldo) || 0;
+      const hasDebitoSaldo = debitoSaldo > 0;
       const currentDay = today.getDate();
-      const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
 
       const evaluated = tarjetas.map(card => {
         const corte = Math.min(31, Math.max(1, parseInt(card.diaCorte, 10) || 1));
+        const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
         const effectiveCorte = Math.min(corte, daysInMonth);
+        const inInterval = isDayInCardUsageInterval(card, currentDay);
+        const intervalText = formatUsageInterval(card);
 
-        // Días transcurridos desde el último corte (considerando mes anterior si hoy es antes del corte)
         let daysSinceCut = 0;
         let daysUntilCut = 0;
-        let statusType = 'neutral'; // 'ideal' | 'ok' | 'cerca_corte' | 'hoy_corte'
+        let statusType = 'neutral';
         let reason = '';
         let score = 0;
 
@@ -695,7 +723,6 @@
           score = 20;
         } else if (currentDay > effectiveCorte) {
           daysSinceCut = currentDay - effectiveCorte;
-          // Próximo corte es el mes siguiente
           const nextMonthDays = new Date(today.getFullYear(), today.getMonth() + 2, 0).getDate();
           const nextCorte = Math.min(corte, nextMonthDays);
           daysUntilCut = (daysInMonth - currentDay) + nextCorte;
@@ -710,7 +737,6 @@
             score = 70 - Math.min(30, daysSinceCut);
           }
         } else {
-          // currentDay < effectiveCorte
           daysUntilCut = effectiveCorte - currentDay;
           const prevMonthDays = new Date(today.getFullYear(), today.getMonth(), 0).getDate();
           const prevCorte = Math.min(corte, prevMonthDays);
@@ -727,6 +753,124 @@
           }
         }
 
+        if (inInterval) {
+          score += 25;
+          reason += ` · Dentro de intervalo de uso (${intervalText})`;
+        } else {
+          score -= 30;
+          reason += ` · Fuera de intervalo de uso hoy (${intervalText})`;
+        }
+
+        if (card.fechaLimitePago) {
+          reason += ` · Límite pago: ${card.fechaLimitePago}`;
+        }
+
+        return {
+          card,
+          corte: effectiveCorte,
+          inInterval,
+          intervalText,
+          daysSinceCut,
+          daysUntilCut,
+          statusType,
+          reason,
+          score
+        };
+      });
+
+      evaluated.sort((a, b) => b.score - a.score);
+      const best = evaluated[0] || null;
+
+      return {
+        bestCard: best,
+        items: evaluated,
+        hasDebitoSaldo,
+        debitoSaldo,
+        debitoNombre: state.data.debito?.nombre || 'Tarjeta de Débito',
+        debitoColor: state.data.debito?.color || '#2563eb'
+      };
+    }
+
+    /**
+     * Obtiene el crédito disponible efectivo de una tarjeta de crédito.
+     */
+    function getCardAvailableCredit(card) {
+      if (!card) return 0;
+      if (card.creditoDisponible !== undefined && card.creditoDisponible !== null && card.creditoDisponible !== '') {
+        return Math.max(0, Number(card.creditoDisponible) || 0);
+      }
+      if (card.limite !== undefined && card.limite !== null && card.limite !== '') {
+        return Math.max(0, (Number(card.limite) || 0) - (Number(card.saldo) || 0));
+      }
+      return 0;
+    }
+
+    /**
+     * Calcula qué tarjeta conviene usar hoy según el día del mes, días de uso configurados,
+     * fechas de corte e incluye siempre la tarjeta de débito si tiene saldo disponible.
+     */
+    function getCardRecommendationForToday(today = getTodayDate()) {
+      const tarjetas = state.data.tarjetas;
+      const debitoSaldo = Number(state.data.debito?.saldo) || 0;
+      const hasDebitoSaldo = debitoSaldo > 0;
+
+      const evaluated = tarjetas.map(card => {
+        const corte = Math.min(31, Math.max(1, parseInt(card.diaCorte, 10) || 1));
+        const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+        const effectiveCorte = Math.min(corte, daysInMonth);
+        const currentDay = today.getDate();
+
+        let daysSinceCut = 0;
+        let daysUntilCut = 0;
+        let statusType = 'neutral';
+        let reason = '';
+        let score = 0;
+
+        if (currentDay === effectiveCorte) {
+          statusType = 'hoy_corte';
+          daysSinceCut = 0;
+          daysUntilCut = 0;
+          reason = `Hoy es día de corte (${effectiveCorte}). Si esperas a mañana o usas después del corte, ganas un ciclo completo.`;
+          score = 20;
+        } else if (currentDay > effectiveCorte) {
+          daysSinceCut = currentDay - effectiveCorte;
+          const nextMonthDays = new Date(today.getFullYear(), today.getMonth() + 2, 0).getDate();
+          const nextCorte = Math.min(corte, nextMonthDays);
+          daysUntilCut = (daysInMonth - currentDay) + nextCorte;
+
+          if (daysSinceCut <= 7) {
+            statusType = 'ideal';
+            reason = `Recién cortó hace ${daysSinceCut} ${daysSinceCut === 1 ? 'día' : 'días'} (día ${effectiveCorte}). Máximo plazo para pagar.`;
+            score = 100 - daysSinceCut;
+          } else {
+            statusType = 'ok';
+            reason = `Ya pasó el corte del día ${effectiveCorte}. Faltan ~${daysUntilCut} días para el próximo corte.`;
+            score = 70 - Math.min(30, daysSinceCut);
+          }
+        } else {
+          daysUntilCut = effectiveCorte - currentDay;
+          const prevMonthDays = new Date(today.getFullYear(), today.getMonth(), 0).getDate();
+          const prevCorte = Math.min(corte, prevMonthDays);
+          daysSinceCut = (prevMonthDays - prevCorte) + currentDay;
+
+          if (daysUntilCut <= 3) {
+            statusType = 'cerca_corte';
+            reason = `¡Atención! Tu corte es en ${daysUntilCut} ${daysUntilCut === 1 ? 'día' : 'días'} (día ${effectiveCorte}). Las compras de hoy entrarán pronto a pago.`;
+            score = 10 + daysUntilCut;
+          } else {
+            statusType = 'ok';
+            reason = `Faltan ${daysUntilCut} días para el corte del día ${effectiveCorte}.`;
+            score = 55 + Math.min(20, daysUntilCut);
+          }
+        }
+
+        if (card.diasUso) {
+          reason += ` · Uso sugerido: ${card.diasUso}`;
+        }
+        if (card.fechaLimitePago) {
+          reason += ` · Límite pago: ${card.fechaLimitePago}`;
+        }
+
         return {
           card,
           corte: effectiveCorte,
@@ -738,18 +882,38 @@
         };
       });
 
-      // Ordenar por mayor conveniencia hoy
       evaluated.sort((a, b) => b.score - a.score);
-      const best = evaluated[0];
+      const best = evaluated[0] || null;
 
       return {
         bestCard: best,
-        items: evaluated
+        items: evaluated,
+        hasDebitoSaldo,
+        debitoSaldo,
+        debitoNombre: state.data.debito?.nombre || 'Tarjeta de Débito',
+        debitoColor: state.data.debito?.color || '#059669'
       };
     }
 
+    /**
+     * Calcula la suma de mensualidades correspondientes al mes actual
+     * de las deudas a meses activas marcadas para sumarse al mes actual.
+     */
+    function getCurrentMonthInstallmentsTotal() {
+      return state.data.deudasMeses.reduce((sum, d) => {
+        const totales = Math.max(1, parseInt(d.mesesTotales, 10) || 1);
+        const pagados = Math.min(totales, Math.max(0, parseInt(d.mesesPagados, 10) || 0));
+        const isPaidOff = d.pagada || pagados >= totales;
+        const shouldInclude = d.sumarMesActual !== false;
+        if (!isPaidOff && shouldInclude) {
+          return sum + ((Number(d.montoTotal) || 0) / totales);
+        }
+        return sum;
+      }, 0);
+    }
+
     // --------------------------------------------------------------------------
-    // NAVEGACIÓN Y ACTUALIZACIÓN DE INSIGNIAS (BADGES)
+    // NAVEGACIÓN, ICONO SUPERIOR Y ACTUALIZACIÓN DE INSIGNIAS (BADGES)
     // --------------------------------------------------------------------------
 
     function switchTab(tabName) {
@@ -784,70 +948,55 @@
       }
     }
 
-    // --------------------------------------------------------------------------
-    // RENDERIZADO PRINCIPAL
-    // --------------------------------------------------------------------------
-
-    function render() {
-      const today = getTodayDate();
-      const headerDate = document.getElementById('header-date');
-      const headerTitle = document.getElementById('header-title');
-      const mainContent = document.getElementById('main-content');
-
-      if (headerDate) {
-        const formatted = today.toLocaleDateString('es-MX', {
-          weekday: 'long',
-          day: 'numeric',
-          month: 'long',
-          year: 'numeric'
-        });
-        headerDate.textContent = formatted.charAt(0).toUpperCase() + formatted.slice(1);
+    /**
+     * Devuelve el SVG del icono superior según la pestaña activa
+     */
+    function getHeaderIconSVG(tabName) {
+      if (tabName === 'inicio' || tabName === 'tareas') {
+        // Casita / Hogar
+        return `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
+        </svg>`;
       }
-
-      const titles = {
-        inicio: 'Hoy y Recordatorios',
-        tareas: 'Tareas de Casa',
-        mandado: 'Mandado e Inventario',
-        recibos: 'Recibos por Pagar',
-        tarjetas: 'Tarjetas, Cortes y Deudas'
-      };
-      if (headerTitle) {
-        headerTitle.textContent = titles[state.activeTab] || 'Hogar & Tarjetas';
+      if (tabName === 'mandado' || tabName === 'recibos') {
+        // Carrito de compras
+        return `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 00-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 00-16.536-1.84M7.5 14.25L5.106 5.272M6 20.25a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm12.75 0a.75.75 0 11-1.5 0 .75.75 0 011.5 0z" />
+        </svg>`;
       }
+      // Tarjeta (pestaña tarjetas)
+      return `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z" />
+      </svg>`;
+    }
 
-      // Actualizar estado visual de botones en barra inferior
-      document.querySelectorAll('.nav-btn').forEach(btn => {
-        const isActive = btn.dataset.tab === state.activeTab;
-        btn.classList.toggle('text-indigo-600', isActive);
-        btn.classList.toggle('bg-indigo-50/80', isActive);
-        btn.classList.toggle('text-slate-500', !isActive);
-      });
+    /**
+     * Icono de alerta compacto para secciones con pendientes
+     */
+    function getAlertIconHTML() {
+      return `<span title="Tiene pendientes o alertas" class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-rose-100 text-rose-600 font-extrabold text-xs shrink-0">!</span>`;
+    }
 
-      updateBadges();
+    /**
+     * Icono de casa compacto para secciones de hogar en Inicio
+     */
+    function getHomeMiniIconHTML() {
+      return `<svg class="w-4 h-4 text-slate-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
+      </svg>`;
+    }
 
-      if (!mainContent) return;
-
-      switch (state.activeTab) {
-        case 'inicio':
-          mainContent.innerHTML = renderInicioTab(today);
-          break;
-        case 'tareas':
-          mainContent.innerHTML = renderTareasTab();
-          break;
-        case 'mandado':
-          mainContent.innerHTML = renderMandadoTab();
-          break;
-        case 'recibos':
-          mainContent.innerHTML = renderRecibosTab(today);
-          break;
-        case 'tarjetas':
-          mainContent.innerHTML = renderTarjetasTab();
-          break;
-      }
+    /**
+     * Icono de carrito de compras para la sección Mandado en Inicio
+     */
+    function getMandadoCartIconHTML() {
+      return `<svg class="w-4 h-4 text-emerald-700 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 00-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 00-16.536-1.84M7.5 14.25L5.106 5.272M6 20.25a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm12.75 0a.75.75 0 11-1.5 0 .75.75 0 011.5 0z" />
+      </svg>`;
     }
 
     // --------------------------------------------------------------------------
-    // 1. VISTA INICIO / RECORDATORIOS DEL DÍA
+    // 1. VISTA INICIO / RECORDATORIOS DEL DÍA (MENÚS DESPLEGABLES)
     // --------------------------------------------------------------------------
 
     function renderInicioTab(today) {
@@ -859,191 +1008,349 @@
       const pendingTasks = state.data.tareas.filter(t => !t.completada);
       const pendingMandado = state.data.mandado.filter(m => !m.comprado);
       const activeMSI = state.data.deudasMeses.filter(d => !d.pagada && d.mesesPagados < d.mesesTotales);
+      const currentMonthInstallments = getCurrentMonthInstallmentsTotal();
+
+      const totalDeudasRestantes = activeMSI.reduce((acc, d) => {
+        const tot = Math.max(1, parseInt(d.mesesTotales, 10) || 1);
+        const pag = Math.min(tot, Math.max(0, parseInt(d.mesesPagados, 10) || 0));
+        const mens = (Number(d.montoTotal) || 0) / tot;
+        return acc + Math.max(0, (Number(d.montoTotal) || 0) - (mens * pag));
+      }, 0);
+
+      const chevronSVG = (isOpen) => `
+        <svg class="w-4 h-4 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+        </svg>
+      `;
+
+      // Resumen breve cuando está replegado
+      const recibosCollapsedSummary = activeReceipts.length > 0
+        ? `${activeReceipts.length} ${activeReceipts.length === 1 ? 'recibo por pagar hoy' : 'recibos por pagar hoy'}`
+        : 'Sin recibos pendientes hoy';
+
+      const tarjetaCollapsedSummary = cardRec.bestCard
+        ? `Sugerida: ${cardRec.bestCard.card.nombre} (Corte día ${cardRec.bestCard.corte})${cardRec.hasDebitoSaldo ? ` · Débito: ${formatMoney(cardRec.debitoSaldo)}` : ''}`
+        : (cardRec.hasDebitoSaldo ? `Débito disponible: ${formatMoney(cardRec.debitoSaldo)}` : 'Configura tus tarjetas y saldos');
+
+      const tareasCollapsedSummary = pendingTasks.length > 0
+        ? `${pendingTasks.length} ${pendingTasks.length === 1 ? 'tarea pendiente' : 'tareas pendientes'} en casa`
+        : 'Todas las tareas de casa al día';
+
+      const mandadoCollapsedSummary = pendingMandado.length > 0
+        ? `${pendingMandado.length} ${pendingMandado.length === 1 ? 'artículo por comprar' : 'artículos por comprar'}`
+        : 'Lista de mandado sin pendientes';
+
+      const deudasCollapsedSummary = activeMSI.length > 0
+        ? `${activeMSI.length} ${activeMSI.length === 1 ? 'deuda activa' : 'deudas activas'} · Restante: ${formatMoney(totalDeudasRestantes)}`
+        : 'Sin deudas a meses activas';
 
       return `
-        <!-- Bloque 1: Alertas Activas de Recibos por Pagar (permanecen hasta marcar pagado) -->
+        <!-- Bloque 1: Recibos por pagar hoy (Desplegable) -->
         <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70">
-          <div class="flex items-center justify-between gap-2 mb-3">
-            <div class="flex items-center gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <button type="button" onclick="toggleInicioSection('recibos')" class="flex items-center gap-2.5 text-left flex-1 min-w-0">
               <span class="h-8 w-8 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
                 </svg>
               </span>
-              <div>
-                <h2 class="text-sm sm:text-base font-bold text-slate-900">Recibos por pagar hoy</h2>
-                <p class="text-[11px] text-slate-500">Se muestran hasta que los marques como pagados</p>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <h2 class="text-sm sm:text-base font-bold text-slate-900 truncate">Recibos por pagar hoy</h2>
+                  ${activeReceipts.length > 0 ? getAlertIconHTML() : ''}
+                </div>
+                ${!state.inicioOpen.recibos ? `<p class="text-xs font-medium text-slate-600 truncate mt-0.5">${escapeHTML(recibosCollapsedSummary)}</p>` : `<p class="text-[11px] text-slate-500">Se muestran hasta que los marques como pagados</p>`}
               </div>
-            </div>
-            <button type="button" onclick="switchTab('recibos')" class="text-xs font-semibold text-indigo-600 hover:underline px-2 py-1">
+              ${chevronSVG(state.inicioOpen.recibos)}
+            </button>
+            <button type="button" onclick="switchTab('recibos')" class="text-xs font-semibold text-indigo-600 hover:underline px-2 py-1 shrink-0">
               Ver todos
             </button>
           </div>
 
-          ${activeReceipts.length === 0 ? `
-            <div class="rounded-2xl bg-emerald-50/70 border border-emerald-200/70 p-3.5 flex items-center gap-3">
-              <span class="h-8 w-8 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 font-bold">✓</span>
-              <p class="text-xs sm:text-sm text-emerald-900 font-medium">
-                No tienes recibos pendientes dentro de fecha de pago hoy.
-              </p>
-            </div>
-          ` : `
-            <div class="space-y-2.5">
-              ${activeReceipts.map(({ recibo, evalInfo }) => {
-                const isVencido = evalInfo.status === 'vencido';
-                return `
-                  <div class="rounded-2xl p-3.5 border ${isVencido ? 'bg-rose-50/90 border-rose-200' : 'bg-amber-50/80 border-amber-200'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div class="min-w-0">
-                      <div class="flex items-center gap-2 flex-wrap">
-                        <span class="text-sm font-bold text-slate-900">${escapeHTML(recibo.nombre)}</span>
-                        ${recibo.monto ? `<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-white/90 text-slate-800 border border-slate-200">${formatMoney(recibo.monto)}</span>` : ''}
+          ${state.inicioOpen.recibos ? `
+            <div class="mt-3">
+              ${activeReceipts.length === 0 ? `
+                <div class="rounded-2xl bg-emerald-50/70 border border-emerald-200/70 p-3.5 flex items-center gap-3">
+                  <span class="h-8 w-8 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 font-bold">✓</span>
+                  <p class="text-xs sm:text-sm text-emerald-900 font-medium">
+                    No tienes recibos pendientes dentro de fecha de pago hoy.
+                  </p>
+                </div>
+              ` : `
+                <div class="space-y-2.5">
+                  ${activeReceipts.map(({ recibo, evalInfo }) => {
+                    const isVencido = evalInfo.status === 'vencido';
+                    const isDomAlert = evalInfo.domiciliadoAlert;
+                    return `
+                      <div class="rounded-2xl p-3.5 border ${isVencido || isDomAlert ? 'bg-rose-50/90 border-rose-200' : 'bg-amber-50/80 border-amber-200'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="min-w-0">
+                          <div class="flex items-center gap-2 flex-wrap">
+                            <span class="text-sm font-bold text-slate-900">${escapeHTML(recibo.nombre)}</span>
+                            ${recibo.monto ? `<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-white/90 text-slate-800 border border-slate-200">${formatMoney(recibo.monto)}</span>` : ''}
+                            ${recibo.domiciliado ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">Domiciliado${recibo.tarjetaDomiciliada ? `: ${escapeHTML(recibo.tarjetaDomiciliada)}` : ''}</span>` : ''}
+                          </div>
+                          <p class="text-xs font-semibold mt-1 ${isVencido || isDomAlert ? 'text-rose-700' : 'text-amber-800'}">
+                            ${escapeHTML(evalInfo.label)}
+                          </p>
+                          <p class="text-[11px] text-slate-600 mt-0.5">
+                            Llegó: ${formatShortDateES(recibo.fechaLlegada)} · Vence: ${evalInfo.vencimiento ? formatShortDateES(toISODateLocal(evalInfo.vencimiento)) : '-'}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onclick="toggleReciboPagado('${recibo.id}')"
+                          class="w-full sm:w-auto shrink-0 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold shadow-sm transition">
+                          Marcar pagado
+                        </button>
                       </div>
-                      <p class="text-xs font-semibold mt-1 ${isVencido ? 'text-rose-700' : 'text-amber-800'}">
-                        ${escapeHTML(evalInfo.label)}
-                      </p>
-                      <p class="text-[11px] text-slate-600 mt-0.5">
-                        Llegó: ${formatShortDateES(recibo.fechaLlegada)} · Vence: ${evalInfo.vencimiento ? formatShortDateES(toISODateLocal(evalInfo.vencimiento)) : '-'}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onclick="toggleReciboPagado('${recibo.id}')"
-                      class="w-full sm:w-auto shrink-0 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold shadow-sm transition">
-                      Marcar pagado
-                    </button>
-                  </div>
-                `;
-              }).join('')}
+                    `;
+                  }).join('')}
+                </div>
+              `}
             </div>
-          `}
+          ` : ''}
         </section>
 
-        <!-- Bloque 2: Sugerencia de Tarjeta de Crédito según Fecha de Hoy -->
+        <!-- Bloque 2: Sugerencia de Tarjeta de Crédito + Débito con saldo (Desplegable) -->
         <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70">
-          <div class="flex items-center justify-between gap-2 mb-3">
-            <div class="flex items-center gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <button type="button" onclick="toggleInicioSection('tarjetas')" class="flex items-center gap-2.5 text-left flex-1 min-w-0">
               <span class="h-8 w-8 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z" />
                 </svg>
               </span>
-              <div>
-                <h2 class="text-sm sm:text-base font-bold text-slate-900">¿Qué tarjeta conviene usar hoy?</h2>
-                <p class="text-[11px] text-slate-500">Calculado según el día ${today.getDate()} y fechas de corte</p>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <h2 class="text-sm sm:text-base font-bold text-slate-900 truncate">¿Qué tarjeta conviene usar hoy?</h2>
+                  ${cardRec.items.some(i => i.statusType === 'cerca_corte') ? getAlertIconHTML() : ''}
+                </div>
+                ${!state.inicioOpen.tarjetas ? `<p class="text-xs font-medium text-slate-600 truncate mt-0.5">${escapeHTML(tarjetaCollapsedSummary)}</p>` : `<p class="text-[11px] text-slate-500">Día ${today.getDate()}, cortes, uso y saldo disponible</p>`}
               </div>
-            </div>
-            <button type="button" onclick="switchTab('tarjetas')" class="text-xs font-semibold text-indigo-600 hover:underline px-2 py-1">
+              ${chevronSVG(state.inicioOpen.tarjetas)}
+            </button>
+            <button type="button" onclick="switchTab('tarjetas')" class="text-xs font-semibold text-indigo-600 hover:underline px-2 py-1 shrink-0">
               Gestionar
             </button>
           </div>
 
-          ${!cardRec.bestCard ? `
-            <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 text-center">
-              <p class="text-xs sm:text-sm text-slate-600 mb-3">${escapeHTML(cardRec.summary)}</p>
-              <button type="button" onclick="openCardModal()" class="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold active:scale-95 transition">
-                + Agregar tarjeta de crédito
-              </button>
-            </div>
-          ` : `
-            ${(() => {
-              const b = cardRec.bestCard;
-              const bgHex = b.card.color || '#4f46e5';
-              const textColor = isLightColor(bgHex) ? 'text-slate-900' : 'text-white';
-              const subTextColor = isLightColor(bgHex) ? 'text-slate-700' : 'text-white/80';
-              return `
-                <div class="rounded-2xl p-4 shadow-card transition" style="background-color: ${escapeHTML(bgHex)};">
-                  <div class="flex items-start justify-between gap-2">
-                    <div>
-                      <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/20 ${textColor} mb-1.5">
-                        Recomendada hoy
-                      </span>
-                      <h3 class="text-base sm:text-lg font-extrabold ${textColor}">${escapeHTML(b.card.nombre)}</h3>
-                    </div>
-                    <div class="text-right ${textColor}">
-                      <span class="text-[11px] block ${subTextColor}">Día de corte</span>
-                      <span class="text-lg font-extrabold">${b.corte}</span>
-                    </div>
-                  </div>
-                  <p class="text-xs sm:text-sm font-medium mt-2.5 leading-relaxed ${textColor}">
-                    ${escapeHTML(b.reason)}
-                  </p>
+          ${state.inicioOpen.tarjetas ? `
+            <div class="mt-3 space-y-2.5">
+              ${!cardRec.bestCard ? `
+                <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 text-center">
+                  <p class="text-xs sm:text-sm text-slate-600 mb-3">Agrega tus tarjetas de crédito y su día de corte para recibir sugerencias según la fecha de hoy.</p>
+                  <button type="button" onclick="openCardModal()" class="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold active:scale-95 transition">
+                    + Agregar tarjeta de crédito
+                  </button>
                 </div>
-              `;
-            })()}
-
-            ${cardRec.items.length > 1 ? `
-              <div class="mt-3 space-y-2">
-                ${cardRec.items.slice(1).map(item => `
-                  <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70">
-                    <div class="flex items-center gap-2 min-w-0">
-                      <span class="w-3 h-3 rounded-full shrink-0 border border-black/10" style="background-color:${escapeHTML(item.card.color || '#4f46e5')}"></span>
-                      <span class="text-xs font-semibold text-slate-800 truncate">${escapeHTML(item.card.nombre)}</span>
-                      <span class="text-[11px] text-slate-500 shrink-0">(Corte día ${item.corte})</span>
+              ` : `
+                ${(() => {
+                  const b = cardRec.bestCard;
+                  const bgHex = b.card.color || '#4f46e5';
+                  const textColor = isLightColor(bgHex) ? 'text-slate-900' : 'text-white';
+                  const subTextColor = isLightColor(bgHex) ? 'text-slate-700' : 'text-white/80';
+                  const disp = getCardAvailableCredit(b.card);
+                  return `
+                    <div class="rounded-2xl p-4 shadow-card transition" style="background-color: ${escapeHTML(bgHex)};">
+                      <div class="flex items-start justify-between gap-2">
+                        <div>
+                          <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/20 ${textColor} mb-1.5">
+                            Recomendada hoy
+                          </span>
+                          <h3 class="text-base sm:text-lg font-extrabold ${textColor}">${escapeHTML(b.card.nombre)}</h3>
+                        </div>
+                        <div class="text-right ${textColor}">
+                          <span class="text-[11px] block ${subTextColor}">Día de corte</span>
+                          <span class="text-lg font-extrabold">${b.corte}</span>
+                        </div>
+                      </div>
+                      <p class="text-xs sm:text-sm font-medium mt-2.5 leading-relaxed ${textColor}">
+                        ${escapeHTML(b.reason)}
+                      </p>
+                      <div class="mt-2 pt-2 border-t border-black/10 flex flex-wrap items-center justify-between gap-2 text-xs ${textColor}">
+                        <span>Saldo: <strong>${formatMoney(b.card.saldo || 0)}</strong></span>
+                        <span>Disponible: <strong>${formatMoney(disp)}</strong></span>
+                      </div>
                     </div>
-                    <span class="text-[11px] font-medium text-slate-600 shrink-0">
-                      ${item.statusType === 'cerca_corte' ? 'Cerca de corte' : `Faltan ${item.daysUntilCut}d`}
-                    </span>
+                  `;
+                })()}
+
+                ${cardRec.items.length > 1 ? `
+                  <div class="space-y-2">
+                    ${cardRec.items.slice(1).map(item => `
+                      <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70">
+                        <div class="flex items-center gap-2 min-w-0">
+                          <span class="w-3 h-3 rounded-full shrink-0 border border-black/10" style="background-color:${escapeHTML(item.card.color || '#4f46e5')}"></span>
+                          <span class="text-xs font-semibold text-slate-800 truncate">${escapeHTML(item.card.nombre)}</span>
+                          <span class="text-[11px] text-slate-500 shrink-0">(Corte día ${item.corte})</span>
+                        </div>
+                        <span class="text-[11px] font-medium text-slate-600 shrink-0">
+                          ${item.statusType === 'cerca_corte' ? 'Cerca de corte' : `Faltan ${item.daysUntilCut}d`}
+                        </span>
+                      </div>
+                    `).join('')}
                   </div>
-                `).join('')}
-              </div>
-            ` : ''}
-          `}
+                ` : ''}
+              `}
+
+              <!-- Tarjeta de débito incluida siempre que tenga saldo disponible (indicador azul) -->
+              ${cardRec.hasDebitoSaldo ? `
+                <div class="rounded-2xl p-3.5 border border-blue-200 bg-blue-50/75 flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-3.5 h-3.5 rounded-full shrink-0 bg-blue-600"></span>
+                    <div class="min-w-0">
+                      <p class="text-xs sm:text-sm font-bold text-slate-900 truncate">${escapeHTML(cardRec.debitoNombre)} (Débito)</p>
+                      <p class="text-[11px] text-blue-800 font-medium">Saldo disponible para usar hoy sin generar interés</p>
+                    </div>
+                  </div>
+                  <span class="text-sm font-extrabold text-blue-700 shrink-0">${formatMoney(cardRec.debitoSaldo)}</span>
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
         </section>
 
-        <!-- Bloque 3: Resumen Rápido de Tareas, Mandado y Deudas a Meses -->
-        <section class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <!-- Resumen Tareas -->
-          <div onclick="switchTab('tareas')" class="cursor-pointer bg-white rounded-3xl p-4 shadow-soft border border-slate-200/70 hover:border-indigo-300 active:scale-[0.99] transition">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Tareas de casa</span>
-              <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">${pendingTasks.length} pend.</span>
-            </div>
-            ${pendingTasks.length === 0 ? `
-              <p class="text-xs text-slate-500">¡Todo al día en casa!</p>
-            ` : `
-              <ul class="space-y-1.5">
-                ${pendingTasks.slice(0, 3).map(t => `
-                  <li class="text-xs font-medium text-slate-700 flex items-center gap-2 truncate">
-                    <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0"></span>
-                    <span class="truncate">${escapeHTML(t.titulo)}</span>
-                  </li>
-                `).join('')}
-              </ul>
-            `}
+        <!-- Bloque 3: Tareas de la casa (Desplegable + Icono de casa + Tachar directo) -->
+        <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70">
+          <div class="flex items-center justify-between gap-2">
+            <button type="button" onclick="toggleInicioSection('tareas')" class="flex items-center gap-2.5 text-left flex-1 min-w-0">
+              <span class="h-8 w-8 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                ${getHomeMiniIconHTML()}
+              </span>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <h2 class="text-sm sm:text-base font-bold text-slate-900 truncate">Tareas de la casa</h2>
+                  ${pendingTasks.length > 0 ? getAlertIconHTML() : ''}
+                </div>
+                ${!state.inicioOpen.tareas ? `<p class="text-xs font-medium text-slate-600 truncate mt-0.5">${escapeHTML(tareasCollapsedSummary)}</p>` : `<p class="text-[11px] text-slate-500">Toca para tachar o marcar como cumplida</p>`}
+              </div>
+              ${chevronSVG(state.inicioOpen.tareas)}
+            </button>
+            <button type="button" onclick="switchTab('tareas')" class="text-xs font-semibold text-indigo-600 hover:underline px-2 py-1 shrink-0">
+              Ver todas
+            </button>
           </div>
 
-          <!-- Resumen Mandado -->
-          <div onclick="switchTab('mandado')" class="cursor-pointer bg-white rounded-3xl p-4 shadow-soft border border-slate-200/70 hover:border-emerald-300 active:scale-[0.99] transition">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">Mandado</span>
-              <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">${pendingMandado.length} faltar</span>
+          ${state.inicioOpen.tareas ? `
+            <div class="mt-3">
+              ${pendingTasks.length === 0 ? `
+                <p class="text-xs text-slate-500 bg-slate-50 rounded-2xl p-3">¡Todo al día en casa!</p>
+              ` : `
+                <ul class="space-y-2">
+                  ${pendingTasks.slice(0, 5).map(t => `
+                    <li class="flex items-center justify-between gap-2.5 p-2.5 rounded-2xl bg-slate-50/90 border border-slate-200/70">
+                      <button
+                        type="button"
+                        onclick="toggleTarea('${t.id}')"
+                        class="flex items-center gap-2.5 text-left flex-1 min-w-0 active:scale-[0.99] transition">
+                        <span class="w-5 h-5 rounded-full border-2 border-indigo-500 flex items-center justify-center shrink-0"></span>
+                        <span class="text-xs sm:text-sm font-semibold text-slate-800 truncate">${escapeHTML(t.titulo)}</span>
+                      </button>
+                      ${t.espacio ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-700 shrink-0">${escapeHTML(t.espacio)}</span>` : ''}
+                    </li>
+                  `).join('')}
+                </ul>
+              `}
             </div>
-            ${pendingMandado.length === 0 ? `
-              <p class="text-xs text-slate-500">No hay pendientes en el mandado.</p>
-            ` : `
-              <ul class="space-y-1.5">
-                ${pendingMandado.slice(0, 3).map(m => `
-                  <li class="text-xs font-medium text-slate-700 flex items-center justify-between gap-2">
-                    <span class="truncate">${escapeHTML(m.nombre)}</span>
-                    ${m.cantidad ? `<span class="text-[11px] text-slate-400 shrink-0">${escapeHTML(m.cantidad)}</span>` : ''}
-                  </li>
-                `).join('')}
-              </ul>
-            `}
-          </div>
+          ` : ''}
         </section>
 
-        ${activeMSI.length > 0 ? `
-          <section onclick="switchTab('tarjetas')" class="cursor-pointer bg-white rounded-3xl p-4 shadow-soft border border-slate-200/70 hover:border-slate-300 transition">
-            <div class="flex items-center justify-between">
-              <div>
-                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Deudas a meses activas</h3>
-                <p class="text-sm font-bold text-slate-900 mt-0.5">${activeMSI.length} ${activeMSI.length === 1 ? 'plan en curso' : 'planes en curso'}</p>
+        <!-- Bloque 4: Mandado (Desplegable + Icono de carrito de compras) -->
+        <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70">
+          <div class="flex items-center justify-between gap-2">
+            <button type="button" onclick="toggleInicioSection('mandado')" class="flex items-center gap-2.5 text-left flex-1 min-w-0">
+              <span class="h-8 w-8 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                ${getMandadoCartIconHTML()}
+              </span>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <h2 class="text-sm sm:text-base font-bold text-slate-900 truncate">Mandado</h2>
+                  ${pendingMandado.length > 0 ? getAlertIconHTML() : ''}
+                </div>
+                ${!state.inicioOpen.mandado ? `<p class="text-xs font-medium text-slate-600 truncate mt-0.5">${escapeHTML(mandadoCollapsedSummary)}</p>` : `<p class="text-[11px] text-slate-500">Artículos pendientes para comprar</p>`}
               </div>
-              <span class="text-xs font-semibold text-indigo-600">Ver detalle →</span>
+              ${chevronSVG(state.inicioOpen.mandado)}
+            </button>
+            <button type="button" onclick="switchTab('mandado')" class="text-xs font-semibold text-indigo-600 hover:underline px-2 py-1 shrink-0">
+              Ir al mandado
+            </button>
+          </div>
+
+          ${state.inicioOpen.mandado ? `
+            <div class="mt-3">
+              ${pendingMandado.length === 0 ? `
+                <p class="text-xs text-slate-500 bg-slate-50 rounded-2xl p-3">No hay pendientes en el mandado.</p>
+              ` : `
+                <ul class="space-y-1.5">
+                  ${pendingMandado.slice(0, 5).map(m => `
+                    <li class="text-xs sm:text-sm font-medium text-slate-700 flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200/60">
+                      <span class="truncate">${escapeHTML(m.nombre)} ${m.lugar ? `<span class="text-[11px] text-emerald-700 font-semibold">· ${escapeHTML(m.lugar)}</span>` : ''}</span>
+                      ${m.cantidad ? `<span class="text-[11px] text-slate-500 shrink-0">${escapeHTML(m.cantidad)}</span>` : ''}
+                    </li>
+                  `).join('')}
+                </ul>
+              `}
             </div>
-          </section>
-        ` : ''}
+          ` : ''}
+        </section>
+
+        <!-- Bloque 5: Deudas activas a meses (Desplegable con información detallada) -->
+        <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70">
+          <div class="flex items-center justify-between gap-2">
+            <button type="button" onclick="toggleInicioSection('deudas')" class="flex items-center gap-2.5 text-left flex-1 min-w-0">
+              <span class="h-8 w-8 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center shrink-0 font-bold text-xs">
+                MSI
+              </span>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <h2 class="text-sm sm:text-base font-bold text-slate-900 truncate">Deudas activas</h2>
+                  ${activeMSI.length > 0 ? getAlertIconHTML() : ''}
+                </div>
+                ${!state.inicioOpen.deudas ? `<p class="text-xs font-medium text-slate-600 truncate mt-0.5">${escapeHTML(deudasCollapsedSummary)}</p>` : `<p class="text-[11px] text-slate-500">Mensualidad del mes: ${formatMoney(currentMonthInstallments)}</p>`}
+              </div>
+              ${chevronSVG(state.inicioOpen.deudas)}
+            </button>
+            <button type="button" onclick="switchTab('tarjetas')" class="text-xs font-semibold text-indigo-600 hover:underline px-2 py-1 shrink-0">
+              Ver detalle →
+            </button>
+          </div>
+
+          ${state.inicioOpen.deudas ? `
+            <div class="mt-3 space-y-2.5">
+              ${activeMSI.length === 0 ? `
+                <p class="text-xs text-slate-500 bg-slate-50 rounded-2xl p-3">No tienes deudas a meses activas.</p>
+              ` : `
+                <div class="rounded-2xl bg-slate-900 text-white p-3 flex items-center justify-between text-xs">
+                  <span>Suma mensualidades este mes:</span>
+                  <strong class="text-sm font-extrabold">${formatMoney(currentMonthInstallments)}</strong>
+                </div>
+                ${activeMSI.map(d => {
+                  const tot = Math.max(1, parseInt(d.mesesTotales, 10) || 1);
+                  const pag = Math.min(tot, Math.max(0, parseInt(d.mesesPagados, 10) || 0));
+                  const mens = (Number(d.montoTotal) || 0) / tot;
+                  const rest = Math.max(0, (Number(d.montoTotal) || 0) - (mens * pag));
+                  const linkedCard = state.data.tarjetas.find(c => c.id === d.tarjetaId);
+                  return `
+                    <div class="rounded-2xl p-3 bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <p class="text-xs sm:text-sm font-bold text-slate-900 truncate">${escapeHTML(d.concepto)}</p>
+                        <p class="text-[11px] text-slate-600 mt-0.5">
+                          ${pag}/${tot} meses · Cuota: <strong>${formatMoney(mens)}</strong>
+                          ${linkedCard ? ` · ${escapeHTML(linkedCard.nombre)}` : ''}
+                        </p>
+                      </div>
+                      <div class="text-right shrink-0">
+                        <span class="text-[10px] text-slate-500 block">Restante</span>
+                        <span class="text-xs sm:text-sm font-extrabold text-slate-900">${formatMoney(rest)}</span>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              `}
+            </div>
+          ` : ''}
+        </section>
       `;
     }
 
@@ -1056,10 +1363,21 @@
       const pendingCount = tareas.filter(t => !t.completada).length;
       const doneCount = tareas.filter(t => t.completada).length;
 
+      // Locaciones únicas establecidas + opciones comunes de la casa
+      const defaultLocations = ['Cocina', 'Sala', 'Cuarto', 'Baño', 'Patio', 'Lavandería', 'General'];
+      const customLocations = tareas.map(t => (t.espacio || '').trim()).filter(Boolean);
+      const allLocations = Array.from(new Set([...defaultLocations, ...customLocations]));
+
       const filtered = tareas.filter(t => {
-        if (state.tareasFilter === 'pendientes') return !t.completada;
-        if (state.tareasFilter === 'cumplidas') return t.completada;
-        return true;
+        const matchEstado = state.tareasFilter === 'pendientes'
+          ? !t.completada
+          : state.tareasFilter === 'cumplidas'
+            ? t.completada
+            : true;
+        const matchLoc = state.tareasLocationFilter === 'todas'
+          ? true
+          : (t.espacio || 'General').trim().toLowerCase() === state.tareasLocationFilter.toLowerCase();
+        return matchEstado && matchLoc;
       });
 
       const priorityBadge = (prio) => {
@@ -1068,10 +1386,23 @@
         return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Media</span>`;
       };
 
+      const repeatLabel = (rep) => {
+        if (rep === 'diaria') return 'Diaria';
+        if (rep === 'semanal') return 'Semanal';
+        if (rep === 'mensual') return 'Mensual';
+        return 'Sin repetir';
+      };
+
       return `
-        <!-- Formulario rápido para agregar tarea -->
+        <!-- Formulario rápido para agregar tarea con icono de casita -->
         <section class="bg-white rounded-3xl p-4 shadow-soft border border-slate-200/70">
-          <h2 class="text-sm font-bold text-slate-900 mb-3">Nueva tarea de casa</h2>
+          <div class="flex items-center gap-2 mb-3">
+            <span class="h-7 w-7 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+              ${getHomeMiniIconHTML()}
+            </span>
+            <h2 class="text-sm font-bold text-slate-900">Nueva tarea de casa</h2>
+          </div>
+
           <form onsubmit="addTarea(event)" class="space-y-2.5">
             <input
               id="tarea-titulo"
@@ -1083,10 +1414,14 @@
             <div class="grid grid-cols-2 gap-2">
               <input
                 id="tarea-espacio"
+                list="locaciones-hogar-list"
                 type="text"
-                placeholder="Espacio (opcional, ej. Cocina)"
+                placeholder="Locación (ej. Cocina, Sala)"
                 class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
               />
+              <datalist id="locaciones-hogar-list">
+                ${allLocations.map(loc => `<option value="${escapeHTML(loc)}"></option>`).join('')}
+              </datalist>
               <select
                 id="tarea-prioridad"
                 class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white">
@@ -1095,6 +1430,29 @@
                 <option value="baja">Prioridad: Baja</option>
               </select>
             </div>
+
+            <!-- Botón / Selector de repetibilidad -->
+            <div>
+              <span class="block text-[11px] font-semibold text-slate-600 mb-1">Repetibilidad</span>
+              <input id="tarea-repetibilidad" type="hidden" value="ninguna" />
+              <div id="tarea-repeat-buttons" class="grid grid-cols-4 gap-1.5">
+                ${[
+                  { val: 'ninguna', txt: 'No repite' },
+                  { val: 'diaria', txt: 'Diaria' },
+                  { val: 'semanal', txt: 'Semanal' },
+                  { val: 'mensual', txt: 'Mensual' }
+                ].map((opt, idx) => `
+                  <button
+                    type="button"
+                    data-repeat="${opt.val}"
+                    onclick="selectTareaRepeat('${opt.val}')"
+                    class="py-2 px-2 rounded-xl text-xs font-bold border transition ${idx === 0 ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-700 border-slate-200'}">
+                    ${opt.txt}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
             <input
               id="tarea-nota"
               type="text"
@@ -1109,25 +1467,49 @@
           </form>
         </section>
 
-        <!-- Filtros de estado y acciones -->
-        <section class="flex flex-wrap items-center justify-between gap-2">
-          <div class="inline-flex p-1 rounded-2xl bg-slate-200/70">
-            <button type="button" onclick="setTareasFilter('pendientes')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${state.tareasFilter === 'pendientes' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'}">
-              Pendientes (${pendingCount})
-            </button>
-            <button type="button" onclick="setTareasFilter('cumplidas')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${state.tareasFilter === 'cumplidas' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'}">
-              Cumplidas (${doneCount})
-            </button>
-            <button type="button" onclick="setTareasFilter('todas')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${state.tareasFilter === 'todas' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'}">
-              Todas (${tareas.length})
-            </button>
+        <!-- Filtros de estado, locación de la casa y limpiar cumplidas no repetibles -->
+        <section class="space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="inline-flex p-1 rounded-2xl bg-slate-200/70">
+              <button type="button" onclick="setTareasFilter('pendientes')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${state.tareasFilter === 'pendientes' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'}">
+                Pendientes (${pendingCount})
+              </button>
+              <button type="button" onclick="setTareasFilter('cumplidas')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${state.tareasFilter === 'cumplidas' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'}">
+                Cumplidas (${doneCount})
+              </button>
+              <button type="button" onclick="setTareasFilter('todas')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${state.tareasFilter === 'todas' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'}">
+                Todas (${tareas.length})
+              </button>
+            </div>
+
+            ${doneCount > 0 ? `
+              <button type="button" onclick="clearCompletedTareas()" class="text-xs font-semibold text-rose-600 hover:underline px-2 py-1">
+                Limpiar cumplidas
+              </button>
+            ` : ''}
           </div>
 
-          ${doneCount > 0 ? `
-            <button type="button" onclick="clearCompletedTareas()" class="text-xs font-semibold text-rose-600 hover:underline px-2 py-1">
-              Limpiar cumplidas
+          <!-- Filtro por locación de la casa -->
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+            <span class="text-[11px] font-bold text-slate-500 shrink-0 mr-1">Locación:</span>
+            <button
+              type="button"
+              onclick="setTareasLocationFilter('todas')"
+              class="px-3 py-1 rounded-full text-xs font-bold shrink-0 transition ${state.tareasLocationFilter === 'todas' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200'}">
+              Todas
             </button>
-          ` : ''}
+            ${allLocations.map(loc => {
+              const active = state.tareasLocationFilter.toLowerCase() === loc.toLowerCase();
+              return `
+                <button
+                  type="button"
+                  onclick="setTareasLocationFilter('${escapeHTML(loc)}')"
+                  class="px-3 py-1 rounded-full text-xs font-bold shrink-0 transition ${active ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200'}">
+                  ${escapeHTML(loc)}
+                </button>
+              `;
+            }).join('')}
+          </div>
         </section>
 
         <!-- Lista de tareas -->
@@ -1136,42 +1518,55 @@
             <div class="bg-white rounded-3xl p-6 text-center border border-slate-200/70">
               <p class="text-sm font-medium text-slate-500">No hay tareas en esta vista.</p>
             </div>
-          ` : filtered.map(t => `
-            <div class="bg-white rounded-2xl p-3.5 shadow-soft border border-slate-200/70 flex items-start justify-between gap-3 transition ${t.completada ? 'opacity-75' : ''}">
-              <button
-                type="button"
-                onclick="toggleTarea('${t.id}')"
-                aria-label="Cambiar estado de tarea"
-                class="mt-0.5 w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition active:scale-90 ${t.completada ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 hover:border-indigo-500'}">
-                ${t.completada ? `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>` : ''}
-              </button>
+          ` : filtered.map(t => {
+            const rep = t.repetibilidad || 'ninguna';
+            return `
+              <div class="bg-white rounded-2xl p-3.5 shadow-soft border border-slate-200/70 flex items-start justify-between gap-3 transition ${t.completada ? 'opacity-75' : ''}">
+                <button
+                  type="button"
+                  onclick="toggleTarea('${t.id}')"
+                  aria-label="Cambiar estado de tarea"
+                  class="mt-0.5 w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition active:scale-90 ${t.completada ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 hover:border-indigo-500'}">
+                  ${t.completada ? `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>` : ''}
+                </button>
 
-              <div class="flex-1 min-w-0" onclick="toggleTarea('${t.id}')">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <p class="text-sm font-semibold ${t.completada ? 'line-through text-slate-400' : 'text-slate-900'}">
-                    ${escapeHTML(t.titulo)}
-                  </p>
-                  ${!t.completada ? priorityBadge(t.prioridad) : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Cumplida</span>`}
+                <div class="flex-1 min-w-0" onclick="toggleTarea('${t.id}')">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <p class="text-sm font-semibold ${t.completada ? 'line-through text-slate-400' : 'text-slate-900'}">
+                      ${escapeHTML(t.titulo)}
+                    </p>
+                    ${!t.completada ? priorityBadge(t.prioridad) : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Cumplida</span>`}
+                    ${rep !== 'ninguna' ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800">↻ ${repeatLabel(rep)}</span>` : ''}
+                  </div>
+                  <div class="flex items-center gap-2 flex-wrap mt-1">
+                    ${t.espacio ? `<span class="text-[11px] font-medium text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md">${escapeHTML(t.espacio)}</span>` : ''}
+                    ${t.nota ? `<span class="text-xs text-slate-500">${escapeHTML(t.nota)}</span>` : ''}
+                  </div>
                 </div>
-                <div class="flex items-center gap-2 flex-wrap mt-1">
-                  ${t.espacio ? `<span class="text-[11px] font-medium text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md">${escapeHTML(t.espacio)}</span>` : ''}
-                  ${t.nota ? `<span class="text-xs text-slate-500">${escapeHTML(t.nota)}</span>` : ''}
-                </div>
+
+                <button
+                  type="button"
+                  onclick="deleteTarea('${t.id}')"
+                  aria-label="Eliminar tarea"
+                  class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                  </svg>
+                </button>
               </div>
-
-              <button
-                type="button"
-                onclick="deleteTarea('${t.id}')"
-                aria-label="Eliminar tarea"
-                class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
-                </svg>
-              </button>
-            </div>
-          `).join('')}
+            `;
+          })}
         </section>
       `;
+    }
+
+    function selectTareaRepeat(val) {
+      const hidden = document.getElementById('tarea-repetibilidad');
+      if (hidden) hidden.value = val;
+      document.querySelectorAll('#tarea-repeat-buttons button').forEach(btn => {
+        const active = btn.dataset.repeat === val;
+        btn.className = `py-2 px-2 rounded-xl text-xs font-bold border transition ${active ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-700 border-slate-200'}`;
+      });
     }
 
     function addTarea(e) {
@@ -1179,6 +1574,7 @@
       const tituloEl = document.getElementById('tarea-titulo');
       const espacioEl = document.getElementById('tarea-espacio');
       const prioEl = document.getElementById('tarea-prioridad');
+      const repEl = document.getElementById('tarea-repetibilidad');
       const notaEl = document.getElementById('tarea-nota');
 
       const titulo = tituloEl.value.trim();
@@ -1187,8 +1583,9 @@
       state.data.tareas.unshift({
         id: generateId('tar'),
         titulo,
-        espacio: espacioEl.value.trim(),
+        espacio: espacioEl.value.trim() || 'General',
         prioridad: prioEl.value || 'media',
+        repetibilidad: repEl ? (repEl.value || 'ninguna') : 'ninguna',
         nota: notaEl.value.trim(),
         completada: false,
         creadaEn: toISODateLocal(getTodayDate())
@@ -1220,15 +1617,35 @@
       render();
     }
 
+    function setTareasLocationFilter(loc) {
+      state.tareasLocationFilter = loc;
+      render();
+    }
+
+    /**
+     * Limpia únicamente las tareas cumplidas que NO tienen repetibilidad.
+     * Las tareas repetibles cumplidas se conservan.
+     */
     function clearCompletedTareas() {
-      state.data.tareas = state.data.tareas.filter(t => !t.completada);
+      const beforeCount = state.data.tareas.length;
+      state.data.tareas = state.data.tareas.filter(t => {
+        if (!t.completada) return true;
+        const isRepeatable = t.repetibilidad && t.repetibilidad !== 'ninguna';
+        return isRepeatable;
+      });
+      const removed = beforeCount - state.data.tareas.length;
       saveState();
       render();
-      showToast('Tareas cumplidas eliminadas', 'info');
+      showToast(
+        removed > 0
+          ? `Se limpiaron ${removed} ${removed === 1 ? 'tarea cumplida no repetible' : 'tareas cumplidas no repetibles'}`
+          : 'No había tareas cumplidas sin repetibilidad para limpiar',
+        'info'
+      );
     }
 
     // --------------------------------------------------------------------------
-    // 3. VISTA MANDADO E INVENTARIO (CON PESTAÑAS INTERNAS)
+    // 3. VISTA MANDADO E INVENTARIO (CON CARRITO, LUGAR DE COMPRA Y FILTRO)
     // --------------------------------------------------------------------------
 
     function renderMandadoTab() {
@@ -1259,34 +1676,87 @@
       `;
     }
 
+    function getCartMiniIconHTML() {
+      return `<svg class="w-4 h-4 text-emerald-700 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 00-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 00-16.536-1.84M7.5 14.25L5.106 5.272M6 20.25a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm12.75 0a.75.75 0 11-1.5 0 .75.75 0 011.5 0z" />
+      </svg>`;
+    }
+
     function renderFaltaComprarSubTab() {
       const items = state.data.mandado;
-      const pendientes = items.filter(i => !i.comprado);
+      const defaultPlaces = ['Costco', "Sam's", 'Walmart', 'Aurrera', 'Smart'];
+      const customPlaces = items.map(i => (i.lugar || '').trim()).filter(Boolean);
+      const places = Array.from(new Set([...defaultPlaces, ...customPlaces]));
+
+      const filteredItems = items.filter(i => {
+        if (state.mandadoLugarFilter === 'todos') return true;
+        return (i.lugar || 'Walmart').trim().toLowerCase() === state.mandadoLugarFilter.toLowerCase();
+      });
+
+      const pendientes = filteredItems.filter(i => !i.comprado);
       const comprados = items.filter(i => i.comprado);
 
       return `
         <section class="bg-white rounded-3xl p-4 shadow-soft border border-slate-200/70">
-          <h2 class="text-sm font-bold text-slate-900 mb-3">Agregar artículo al mandado</h2>
-          <form onsubmit="addMandadoItem(event)" class="flex flex-col sm:flex-row gap-2">
-            <input
-              id="mandado-nombre"
-              type="text"
-              required
-              placeholder="Ej. Leche, pan, jabón..."
-              class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white"
-            />
-            <input
-              id="mandado-cantidad"
-              type="text"
-              placeholder="Cant. (ej. 2 L)"
-              class="sm:w-32 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white"
-            />
-            <button
-              type="submit"
-              class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-sm font-bold shadow-sm transition shrink-0">
-              + Agregar
-            </button>
+          <div class="flex items-center gap-2 mb-3">
+            <span class="h-7 w-7 rounded-xl bg-emerald-50 flex items-center justify-center shrink-0">
+              ${getCartMiniIconHTML()}
+            </span>
+            <h2 class="text-sm font-bold text-slate-900">Agregar artículo al mandado</h2>
+          </div>
+
+          <form onsubmit="addMandadoItem(event)" class="space-y-2">
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input
+                id="mandado-nombre"
+                type="text"
+                required
+                placeholder="Ej. Leche, pan, jabón..."
+                class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white"
+              />
+              <input
+                id="mandado-cantidad"
+                type="text"
+                placeholder="Cant. (ej. 2 L)"
+                class="sm:w-32 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white"
+              />
+            </div>
+            <div class="flex gap-2">
+              <select
+                id="mandado-lugar"
+                aria-label="Supermercado"
+                class="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white">
+                ${places.map(p => `<option value="${escapeHTML(p)}">${escapeHTML(p)}</option>`).join('')}
+              </select>
+              <button
+                type="submit"
+                class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-sm transition shrink-0">
+                + Agregar
+              </button>
+            </div>
           </form>
+        </section>
+
+        <!-- Filtro por supermercado -->
+        <section class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+          <span class="text-[11px] font-bold text-slate-500 shrink-0 mr-1">Supermercado:</span>
+          <button
+            type="button"
+            onclick="setMandadoLugarFilter('todos')"
+            class="px-3 py-1 rounded-full text-xs font-bold shrink-0 transition ${state.mandadoLugarFilter === 'todos' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200'}">
+            Todos
+          </button>
+          ${places.map(p => {
+            const active = state.mandadoLugarFilter.toLowerCase() === p.toLowerCase();
+            return `
+              <button
+                type="button"
+                onclick="setMandadoLugarFilter('${escapeHTML(p)}')"
+                class="px-3 py-1 rounded-full text-xs font-bold shrink-0 transition ${active ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200'}">
+                ${escapeHTML(p)}
+              </button>
+            `;
+          }).join('')}
         </section>
 
         <section class="space-y-2.5">
@@ -1299,11 +1769,11 @@
             ` : ''}
           </div>
 
-          ${items.length === 0 ? `
+          ${filteredItems.length === 0 ? `
             <div class="bg-white rounded-3xl p-6 text-center border border-slate-200/70">
-              <p class="text-sm text-slate-500">Tu lista de mandado está vacía.</p>
+              <p class="text-sm text-slate-500">No hay artículos en este lugar de compra.</p>
             </div>
-          ` : items.map(item => `
+          ` : filteredItems.map(item => `
             <div class="bg-white rounded-2xl p-3.5 shadow-soft border border-slate-200/70 flex items-center justify-between gap-3 ${item.comprado ? 'opacity-65' : ''}">
               <button
                 type="button"
@@ -1313,9 +1783,12 @@
                   ${item.comprado ? `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>` : ''}
                 </span>
                 <div class="min-w-0 flex-1">
-                  <p class="text-sm font-semibold truncate ${item.comprado ? 'line-through text-slate-400' : 'text-slate-900'}">
-                    ${escapeHTML(item.nombre)}
-                  </p>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <p class="text-sm font-semibold truncate ${item.comprado ? 'line-through text-slate-400' : 'text-slate-900'}">
+                      ${escapeHTML(item.nombre)}
+                    </p>
+                    ${item.lugar ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200/70">${escapeHTML(item.lugar)}</span>` : ''}
+                  </div>
                   ${item.cantidad ? `<p class="text-xs text-slate-500">${escapeHTML(item.cantidad)}</p>` : ''}
                 </div>
               </button>
@@ -1440,10 +1913,16 @@
       render();
     }
 
+    function setMandadoLugarFilter(lugar) {
+      state.mandadoLugarFilter = lugar;
+      render();
+    }
+
     function addMandadoItem(e) {
       e.preventDefault();
       const nombreEl = document.getElementById('mandado-nombre');
       const cantEl = document.getElementById('mandado-cantidad');
+      const lugarEl = document.getElementById('mandado-lugar');
       const nombre = nombreEl.value.trim();
       if (!nombre) return;
 
@@ -1451,6 +1930,7 @@
         id: generateId('man'),
         nombre,
         cantidad: cantEl.value.trim(),
+        lugar: (lugarEl && lugarEl.value.trim()) || 'Walmart',
         comprado: false
       });
 
@@ -1508,10 +1988,6 @@
       render();
     }
 
-    /**
-     * Marca el artículo como "Agotado" en inventario y lo agrega a "Falta comprar"
-     * si aún no está pendiente ahí.
-     */
     function moveInventarioToMandado(id) {
       const item = state.data.inventario.find(i => i.id === id);
       if (!item) return;
@@ -1527,6 +2003,7 @@
           id: generateId('man'),
           nombre: item.nombre,
           cantidad: item.nota || '',
+          lugar: 'Walmart',
           comprado: false
         });
       }
@@ -1543,19 +2020,56 @@
     }
 
     // --------------------------------------------------------------------------
-    // 4. VISTA RECIBOS POR PAGAR
+    // 4. VISTA RECIBOS POR PAGAR + SUSCRIPCIONES ACTIVAS
     // --------------------------------------------------------------------------
+
+    function getCardOptionsForDomiciliacion() {
+      const opts = [];
+      if (state.data.debito?.nombre) {
+        opts.push(`${state.data.debito.nombre} (Débito)`);
+      }
+      state.data.tarjetas.forEach(c => {
+        opts.push(c.nombre);
+      });
+      return opts;
+    }
 
     function renderRecibosTab(today) {
       const defaultArrival = toISODateLocal(today);
       const recibos = state.data.recibos;
+      const suscripciones = state.data.suscripciones;
+      const cardOptions = getCardOptionsForDomiciliacion();
+
+      // Alertas visibles de recibos domiciliados a 1 día de vencer
+      const domAlerts = recibos
+        .map(r => ({ r, info: evaluateReceipt(r, today) }))
+        .filter(x => x.info.domiciliadoAlert);
 
       return `
-        <!-- Formulario para registrar recibo -->
+        ${domAlerts.length > 0 ? `
+          <section class="rounded-3xl p-4 bg-rose-50 border border-rose-200 shadow-soft space-y-2">
+            <div class="flex items-center gap-2">
+              <span class="h-6 w-6 rounded-full bg-rose-600 text-white text-xs font-extrabold flex items-center justify-center shrink-0">!</span>
+              <h2 class="text-sm font-bold text-rose-900">Alerta de pago domiciliado (1 día antes de vencer)</h2>
+            </div>
+            ${domAlerts.map(({ r, info }) => `
+              <p class="text-xs font-semibold text-rose-800">
+                ${escapeHTML(r.nombre)}${r.tarjetaDomiciliada ? ` (${escapeHTML(r.tarjetaDomiciliada)})` : ''} — ${escapeHTML(info.label)}
+              </p>
+            `).join('')}
+          </section>
+        ` : ''}
+
+        <!-- Formulario para registrar recibo con opción domiciliado y tarjeta -->
         <section class="bg-white rounded-3xl p-4 shadow-soft border border-slate-200/70">
-          <h2 class="text-sm font-bold text-slate-900 mb-1">Registrar recibo por pagar</h2>
+          <div class="flex items-center gap-2 mb-1">
+            <span class="h-7 w-7 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+              ${getCartMiniIconHTML()}
+            </span>
+            <h2 class="text-sm font-bold text-slate-900">Registrar recibo por pagar</h2>
+          </div>
           <p class="text-xs text-slate-500 mb-3">
-            El recordatorio aparecerá en Inicio y aquí desde la fecha en que llega hasta que venza el plazo o lo marques como pagado.
+            Aparecerá en Inicio y aquí hasta marcarlo como pagado. Si está domiciliado, te avisará 1 día antes de vencer.
           </p>
 
           <form onsubmit="addRecibo(event)" class="space-y-2.5">
@@ -1602,6 +2116,30 @@
               </div>
             </div>
 
+            <!-- Botón / Selector de domiciliado y tarjeta -->
+            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-800">¿Está domiciliado?</span>
+                <input id="recibo-domiciliado" type="hidden" value="false" />
+                <button
+                  type="button"
+                  id="recibo-dom-btn"
+                  onclick="toggleReciboDomForm()"
+                  class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700 transition">
+                  No domiciliado
+                </button>
+              </div>
+              <div id="recibo-dom-card-wrap" class="hidden">
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tarjeta domiciliada</label>
+                <select
+                  id="recibo-tarjeta-dom"
+                  class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm text-slate-800">
+                  <option value="">Selecciona tarjeta...</option>
+                  ${cardOptions.map(opt => `<option value="${escapeHTML(opt)}">${escapeHTML(opt)}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+
             <input
               id="recibo-nota"
               type="text"
@@ -1630,7 +2168,7 @@
 
             if (info.status === 'pagado') {
               pillStyle = 'bg-emerald-100 text-emerald-800';
-            } else if (info.status === 'vencido') {
+            } else if (info.status === 'vencido' || info.domiciliadoAlert) {
               cardStyle = 'bg-rose-50/60 border-rose-200';
               pillStyle = 'bg-rose-100 text-rose-800';
             } else if (info.status === 'activo') {
@@ -1648,6 +2186,12 @@
                       <h3 class="text-base font-bold text-slate-900">${escapeHTML(r.nombre)}</h3>
                       <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${pillStyle}">${escapeHTML(info.label)}</span>
                     </div>
+                    <div class="flex items-center gap-2 flex-wrap mt-1">
+                      ${r.domiciliado
+                        ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700">Domiciliado${r.tarjetaDomiciliada ? ` · ${escapeHTML(r.tarjetaDomiciliada)}` : ''}</span>`
+                        : `<span class="text-[11px] font-medium text-slate-500">Pago manual</span>`
+                      }
+                    </div>
                     <p class="text-xs text-slate-600 mt-1">
                       Llega: <strong class="font-semibold">${formatShortDateES(r.fechaLlegada)}</strong> · Plazo: <strong class="font-semibold">${r.diasParaPagar} días</strong>
                       ${info.vencimiento ? `· Vence: <strong class="font-semibold">${formatShortDateES(toISODateLocal(info.vencimiento))}</strong>` : ''}
@@ -1661,12 +2205,18 @@
                 </div>
 
                 <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/60">
-                  <div class="flex items-center gap-2">
+                  <div class="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onclick="toggleReciboPagado('${r.id}')"
                       class="px-3.5 py-2 rounded-xl text-xs font-bold active:scale-95 transition ${r.pagado ? 'bg-slate-200 text-slate-800 hover:bg-slate-300' : 'bg-emerald-600 text-white hover:bg-emerald-700'}">
                       ${r.pagado ? 'Marcar pendiente' : 'Marcar pagado'}
+                    </button>
+                    <button
+                      type="button"
+                      onclick="toggleReciboDomiciliadoExisting('${r.id}')"
+                      class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold active:scale-95 transition">
+                      ${r.domiciliado ? 'Quitar domiciliado' : 'Hacer domiciliado'}
                     </button>
                     <button
                       type="button"
@@ -1690,7 +2240,78 @@
             `;
           })}
         </section>
+
+        <!-- Apartado de Suscripciones Activas con fecha de cobro y color estilo app -->
+        <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-slate-900">Suscripciones activas</h2>
+              <p class="text-xs text-slate-500">Fecha de cobro y color estilo icono de app</p>
+            </div>
+            <button
+              type="button"
+              onclick="openSuscripcionModal()"
+              class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-xs font-bold transition shrink-0">
+              + Nueva suscripción
+            </button>
+          </div>
+
+          ${suscripciones.length === 0 ? `
+            <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 text-center">
+              <p class="text-xs sm:text-sm text-slate-500">No tienes suscripciones activas registradas.</p>
+            </div>
+          ` : `
+            <div class="space-y-2.5">
+              ${suscripciones.map(sub => {
+                const bg = sub.color || '#6366f1';
+                const light = isLightColor(bg);
+                const badgeText = light ? 'text-slate-900' : 'text-white';
+                const inicial = (sub.nombre || 'S').trim().charAt(0).toUpperCase();
+                return `
+                  <div class="rounded-2xl p-3.5 bg-slate-50/90 border border-slate-200/80 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <span class="w-10 h-10 rounded-2xl flex items-center justify-center font-extrabold text-base shadow-sm shrink-0 ${badgeText}" style="background-color:${escapeHTML(bg)};">
+                        ${escapeHTML(inicial)}
+                      </span>
+                      <div class="min-w-0">
+                        <p class="text-sm font-bold text-slate-900 truncate">${escapeHTML(sub.nombre)}</p>
+                        <p class="text-xs text-slate-600">
+                          Cobro: <strong>${formatShortDateES(sub.fechaCobro)}</strong>
+                          ${sub.nota ? ` · ${escapeHTML(sub.nota)}` : ''}
+                        </p>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                      ${sub.monto ? `<span class="text-sm font-extrabold text-slate-900">${formatMoney(sub.monto)}</span>` : ''}
+                      <button type="button" onclick="deleteSuscripcion('${sub.id}')" aria-label="Eliminar suscripción" class="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </section>
       `;
+    }
+
+    function toggleReciboDomForm() {
+      const hidden = document.getElementById('recibo-domiciliado');
+      const btn = document.getElementById('recibo-dom-btn');
+      const wrap = document.getElementById('recibo-dom-card-wrap');
+      if (!hidden || !btn || !wrap) return;
+
+      const isDom = hidden.value === 'true';
+      const nextDom = !isDom;
+      hidden.value = nextDom ? 'true' : 'false';
+      btn.textContent = nextDom ? '✓ Domiciliado' : 'No domiciliado';
+      btn.className = nextDom
+        ? 'px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white transition'
+        : 'px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700 transition';
+      wrap.classList.toggle('hidden', !nextDom);
     }
 
     function addRecibo(e) {
@@ -1699,6 +2320,8 @@
       const montoVal = document.getElementById('recibo-monto').value;
       const fechaLlegada = document.getElementById('recibo-llegada').value;
       const diasParaPagar = parseInt(document.getElementById('recibo-dias').value, 10) || 15;
+      const domiciliado = document.getElementById('recibo-domiciliado')?.value === 'true';
+      const tarjetaDomiciliada = domiciliado ? (document.getElementById('recibo-tarjeta-dom')?.value || '') : '';
       const nota = document.getElementById('recibo-nota').value.trim();
 
       if (!nombre || !fechaLlegada) return;
@@ -1710,6 +2333,8 @@
         fechaLlegada,
         diasParaPagar: Math.max(1, diasParaPagar),
         pagado: false,
+        domiciliado,
+        tarjetaDomiciliada,
         nota
       });
 
@@ -1727,10 +2352,19 @@
       showToast(r.pagado ? `"${r.nombre}" marcado como pagado` : `"${r.nombre}" marcado como pendiente`, 'success');
     }
 
-    /**
-     * Avanza la fecha de llegada ~1 mes (30 días) y deja el recibo como pendiente
-     * para facilitar el siguiente ciclo mensual de pago.
-     */
+    function toggleReciboDomiciliadoExisting(id) {
+      const r = state.data.recibos.find(item => item.id === id);
+      if (!r) return;
+      r.domiciliado = !r.domiciliado;
+      if (r.domiciliado && !r.tarjetaDomiciliada) {
+        const opts = getCardOptionsForDomiciliacion();
+        if (opts.length > 0) r.tarjetaDomiciliada = opts[0];
+      }
+      saveState();
+      render();
+      showToast(r.domiciliado ? `Marcado como domiciliado (${r.tarjetaDomiciliada || 'sin tarjeta'})` : 'Marcado como pago manual', 'info');
+    }
+
     function renewReciboCycle(id) {
       const r = state.data.recibos.find(item => item.id === id);
       if (!r) return;
@@ -1750,19 +2384,147 @@
       showToast('Recibo eliminado', 'info');
     }
 
+    function openSuscripcionModal() {
+      const defaultDate = toISODateLocal(getTodayDate());
+      const initialColor = SUB_COLOR_PRESETS[0].hex;
+
+      openModal(`
+        <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="text-base font-bold text-slate-900">Nueva suscripción activa</h3>
+          <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">✕</button>
+        </div>
+
+        <form onsubmit="saveSuscripcionForm(event)" class="p-5 space-y-3.5 overflow-y-auto">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nombre de la app o servicio</label>
+            <input
+              id="modal-sub-nombre"
+              type="text"
+              required
+              placeholder="Ej. Streaming video, música, gym..."
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900"
+            />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Fecha de cobro</label>
+              <input
+                id="modal-sub-fecha"
+                type="date"
+                required
+                value="${defaultDate}"
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900"
+              />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Monto (opcional)</label>
+              <input
+                id="modal-sub-monto"
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder="Ej. 199"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-2">Color estilo app</label>
+            <div class="flex flex-wrap items-center gap-2 mb-2">
+              ${SUB_COLOR_PRESETS.map(p => `
+                <button
+                  type="button"
+                  onclick="selectSubColor('${p.hex}')"
+                  title="${escapeHTML(p.name)}"
+                  class="w-8 h-8 rounded-2xl border-2 border-white shadow-sm ring-1 ring-slate-300 active:scale-90 transition"
+                  style="background-color:${p.hex};">
+                </button>
+              `).join('')}
+            </div>
+            <input
+              id="modal-sub-color"
+              type="color"
+              value="${initialColor}"
+              class="w-12 h-9 rounded-xl border border-slate-200 bg-white p-0.5 cursor-pointer"
+            />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nota (opcional)</label>
+            <input
+              id="modal-sub-nota"
+              type="text"
+              placeholder="Ej. Plan anual o mensual"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900"
+            />
+          </div>
+
+          <div class="pt-2 flex gap-2">
+            <button type="button" onclick="closeModal()" class="flex-1 py-3 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold">Cancelar</button>
+            <button type="submit" class="flex-1 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm">Guardar</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function selectSubColor(hex) {
+      const el = document.getElementById('modal-sub-color');
+      if (el) el.value = hex;
+    }
+
+    function saveSuscripcionForm(e) {
+      e.preventDefault();
+      const nombre = document.getElementById('modal-sub-nombre').value.trim();
+      const fechaCobro = document.getElementById('modal-sub-fecha').value;
+      const montoVal = document.getElementById('modal-sub-monto').value;
+      const color = document.getElementById('modal-sub-color').value || '#6366f1';
+      const nota = document.getElementById('modal-sub-nota').value.trim();
+
+      if (!nombre || !fechaCobro) return;
+
+      state.data.suscripciones.unshift({
+        id: generateId('sub'),
+        nombre,
+        fechaCobro,
+        monto: montoVal ? parseFloat(montoVal) : null,
+        color,
+        nota
+      });
+
+      saveState();
+      closeModal();
+      render();
+      showToast('Suscripción agregada', 'success');
+    }
+
+    function deleteSuscripcion(id) {
+      state.data.suscripciones = state.data.suscripciones.filter(s => s.id !== id);
+      saveState();
+      render();
+      showToast('Suscripción eliminada', 'info');
+    }
+
     // --------------------------------------------------------------------------
-    // 5. VISTA TARJETAS, CORTES, DEUDAS A MESES Y COMPRAS MENSUALES
+    // 5. VISTA TARJETAS, CORTES, DÉBITO, COMPRAS DEL MES Y DEUDAS A MESES
     // --------------------------------------------------------------------------
 
     function renderTarjetasTab() {
       const today = getTodayDate();
       const rec = getCardRecommendationForToday(today);
       const tarjetas = state.data.tarjetas;
+      const debito = normalizeDebitoAndCash(state.data.debito);
+      state.data.debito = debito;
       const deudas = state.data.deudasMeses;
 
-      // Compras del mes seleccionado
+      // Compras del mes seleccionado + mensualidades del mes actual sumadas automáticamente
       const monthCompras = state.data.comprasMensuales.filter(c => c.mes === state.selectedMonth);
-      const monthTotal = monthCompras.reduce((acc, c) => acc + (Number(c.monto) || 0), 0);
+      const purchasesSum = monthCompras.reduce((acc, c) => acc + (Number(c.monto) || 0), 0);
+      const installmentsCurrentMonth = state.selectedMonth === getCurrentYearMonth()
+        ? getCurrentMonthInstallmentsTotal()
+        : 0;
+      const monthTotal = purchasesSum + installmentsCurrentMonth;
 
       // Agrupar compras del mes por tarjeta
       const byCardMap = {};
@@ -1771,14 +2533,26 @@
         byCardMap[key] = (byCardMap[key] || 0) + (Number(c.monto) || 0);
       });
 
+      const secChevron = (isOpen) => `
+        <svg class="w-4 h-4 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+        </svg>
+      `;
+
       return `
-        <!-- Sección A: Tarjetas de Crédito con Color Personalizable y Día de Corte -->
-        <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70 space-y-3">
+        <!-- Menú Desplegable A: Tarjetas de Crédito (corte, límite de pago, intervalo de uso, saldo y disponible) -->
+        <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70">
           <div class="flex items-center justify-between gap-2">
-            <div>
-              <h2 class="text-sm sm:text-base font-bold text-slate-900">Mis tarjetas y fechas de corte</h2>
-              <p class="text-xs text-slate-500">Color visual personalizado y sugerencia según fecha</p>
-            </div>
+            <button type="button" onclick="toggleTarjetasSection('credito')" class="flex items-center gap-2 text-left flex-1 min-w-0">
+              <div class="min-w-0">
+                <h2 class="text-sm sm:text-base font-bold text-slate-900 truncate">Mis tarjetas de crédito</h2>
+                ${!state.tarjetasOpen.credito
+                  ? `<p class="text-xs font-medium text-slate-600 truncate mt-0.5">${tarjetas.length} ${tarjetas.length === 1 ? 'tarjeta' : 'tarjetas'} · Cortes y saldo disponible</p>`
+                  : `<p class="text-xs text-slate-500">Corte, límite de pago, intervalo de uso, saldo y disponible</p>`
+                }
+              </div>
+              ${secChevron(state.tarjetasOpen.credito)}
+            </button>
             <button
               type="button"
               onclick="openCardModal()"
@@ -1787,261 +2561,424 @@
             </button>
           </div>
 
-          ${tarjetas.length === 0 ? `
-            <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 text-center">
-              <p class="text-xs sm:text-sm text-slate-600">Agrega tus tarjetas para ver sus colores, días de corte y cuál usar hoy.</p>
-            </div>
-          ` : `
-            <div class="space-y-3">
-              ${tarjetas.map(card => {
-                const bgHex = card.color || '#4f46e5';
-                const light = isLightColor(bgHex);
-                const textCls = light ? 'text-slate-900' : 'text-white';
-                const subCls = light ? 'text-slate-700' : 'text-white/80';
-                const evalItem = rec.items.find(i => i.card.id === card.id);
-                const isBest = rec.bestCard && rec.bestCard.card.id === card.id;
+          ${state.tarjetasOpen.credito ? `
+            <div class="mt-3">
+              ${tarjetas.length === 0 ? `
+                <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 text-center">
+                  <p class="text-xs sm:text-sm text-slate-600">Agrega tus tarjetas para ver sus colores, días de corte y disponible.</p>
+                </div>
+              ` : `
+                <div class="space-y-3">
+                  ${tarjetas.map(card => {
+                    const bgHex = card.color || '#4f46e5';
+                    const light = isLightColor(bgHex);
+                    const textCls = light ? 'text-slate-900' : 'text-white';
+                    const subCls = light ? 'text-slate-700' : 'text-white/80';
+                    const evalItem = rec.items.find(i => i.card.id === card.id);
+                    const isBest = rec.bestCard && rec.bestCard.card.id === card.id;
+                    const disponible = getCardAvailableCredit(card);
 
-                return `
-                  <div class="rounded-2xl p-4 shadow-card transition relative" style="background-color: ${escapeHTML(bgHex)};">
-                    <div class="flex items-start justify-between gap-2">
-                      <div>
-                        <div class="flex items-center gap-2 flex-wrap">
-                          <h3 class="text-base font-extrabold ${textCls}">${escapeHTML(card.nombre)}</h3>
-                          ${isBest ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-black/20 ${textCls}">Usar hoy</span>` : ''}
+                    return `
+                      <div class="rounded-2xl p-4 shadow-card transition relative" style="background-color: ${escapeHTML(bgHex)};">
+                        <div class="flex items-start justify-between gap-2">
+                          <div>
+                            <div class="flex items-center gap-2 flex-wrap">
+                              <h3 class="text-base font-extrabold ${textCls}">${escapeHTML(card.nombre)}</h3>
+                              ${isBest ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-black/20 ${textCls}">Usar hoy</span>` : ''}
+                            </div>
+                            <p class="text-xs font-semibold mt-1 ${subCls}">
+                              Día de corte: <strong class="${textCls}">${card.diaCorte}</strong>
+                              ${card.fechaLimitePago ? ` · Límite pago: <strong class="${textCls}">${escapeHTML(card.fechaLimitePago)}</strong>` : ''}
+                            </p>
+                            <p class="text-xs font-medium mt-0.5 ${textCls}">Intervalo de uso: <strong>${escapeHTML(formatUsageInterval(card))}</strong></p>
+                          </div>
+
+                          <div class="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onclick="openCardModal('${card.id}')"
+                              class="px-2.5 py-1.5 rounded-xl bg-black/15 hover:bg-black/25 ${textCls} text-xs font-bold transition">
+                              Editar / Color
+                            </button>
+                            <button
+                              type="button"
+                              onclick="deleteCard('${card.id}')"
+                              aria-label="Eliminar tarjeta"
+                              class="p-1.5 rounded-xl bg-black/15 hover:bg-black/25 ${textCls} transition">
+                              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                              </svg>
+                            </button>
+                          </div>
                         </div>
-                        <p class="text-xs font-semibold mt-1 ${subCls}">
-                          Día de corte: <strong class="${textCls}">${card.diaCorte}</strong>
-                          ${card.limite ? ` · Límite: <strong class="${textCls}">${formatMoney(card.limite)}</strong>` : ''}
-                        </p>
-                      </div>
 
-                      <div class="flex items-center gap-1.5">
+                        <!-- Saldo actual y crédito disponible -->
+                        <div class="mt-3 pt-2.5 border-t border-black/10 grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs ${textCls}">
+                          <div>
+                            <span class="block text-[10px] ${subCls}">Saldo / Deuda</span>
+                            <strong class="text-sm font-extrabold">${formatMoney(card.saldo || 0)}</strong>
+                          </div>
+                          <div>
+                            <span class="block text-[10px] ${subCls}">Disponible</span>
+                            <strong class="text-sm font-extrabold">${formatMoney(disponible)}</strong>
+                          </div>
+                          ${card.limite ? `
+                            <div>
+                              <span class="block text-[10px] ${subCls}">Límite total</span>
+                              <strong class="text-sm font-extrabold">${formatMoney(card.limite)}</strong>
+                            </div>
+                          ` : ''}
+                        </div>
+
+                        ${evalItem ? `
+                          <p class="text-xs mt-2 pt-2 border-t border-black/10 ${textCls}">
+                            ${escapeHTML(evalItem.reason)}
+                          </p>
+                        ` : ''}
+                        ${card.nota ? `
+                          <p class="text-[11px] mt-1 ${subCls}">${escapeHTML(card.nota)}</p>
+                        ` : ''}
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              `}
+            </div>
+          ` : ''}
+        </section>
+
+        <!-- Menú Desplegable B: Tarjetas de Débito, Efectivo, saldo azul y registro de movimientos -->
+        <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70">
+          <div class="flex items-center justify-between gap-2">
+            <button type="button" onclick="toggleTarjetasSection('debito')" class="flex items-center gap-2 text-left flex-1 min-w-0">
+              <div class="min-w-0">
+                <h2 class="text-sm sm:text-base font-bold text-slate-900 truncate">Débito y Efectivo</h2>
+                ${!state.tarjetasOpen.debito
+                  ? `<p class="text-xs font-medium text-blue-700 truncate mt-0.5">Saldo disponible: ${formatMoney(debito.saldo || 0)}</p>`
+                  : `<p class="text-xs text-slate-500">Tarjetas de débito, efectivo y movimientos</p>`
+                }
+              </div>
+              ${secChevron(state.tarjetasOpen.debito)}
+            </button>
+            <button
+              type="button"
+              onclick="openDebitoAccountModal()"
+              class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-bold transition shrink-0">
+              + Débito / Efectivo
+            </button>
+          </div>
+
+          ${state.tarjetasOpen.debito ? `
+            <div class="mt-3 space-y-3">
+              <div class="rounded-2xl p-4 bg-blue-600 text-white shadow-card flex items-center justify-between gap-3">
+                <div>
+                  <span class="text-[11px] uppercase tracking-wider font-bold opacity-90 block">Saldo disponible total (Débito y Efectivo)</span>
+                  <span class="text-2xl font-extrabold">${formatMoney(debito.saldo || 0)}</span>
+                </div>
+              </div>
+
+              <!-- Tarjetas de débito y efectivo registradas -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${debito.cuentas.map(acc => {
+                  const accColor = acc.tipo === 'efectivo' ? (acc.color || '#0284c7') : (acc.color || '#2563eb');
+                  return `
+                    <div class="rounded-2xl p-3 bg-blue-50/70 border border-blue-200/80 flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${escapeHTML(accColor)};"></span>
+                          <span class="text-xs font-bold text-slate-900 truncate">${escapeHTML(acc.nombre)}</span>
+                        </div>
+                        <span class="text-[10px] font-semibold text-blue-700 uppercase">${acc.tipo === 'efectivo' ? 'Efectivo' : 'Tarjeta de débito'}</span>
+                      </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <span class="text-xs sm:text-sm font-extrabold text-blue-700">${formatMoney(acc.saldo || 0)}</span>
                         <button
                           type="button"
-                          onclick="openCardModal('${card.id}')"
-                          class="px-2.5 py-1.5 rounded-xl bg-black/15 hover:bg-black/25 ${textCls} text-xs font-bold transition">
-                          Editar / Color
+                          onclick="openDebitoAccountModal('${acc.id}')"
+                          class="px-2 py-1 rounded-lg bg-white border border-blue-200 text-[11px] font-bold text-blue-700">
+                          Editar
                         </button>
-                        <button
-                          type="button"
-                          onclick="deleteCard('${card.id}')"
-                          aria-label="Eliminar tarjeta"
-                          class="p-1.5 rounded-xl bg-black/15 hover:bg-black/25 ${textCls} transition">
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+
+              <form onsubmit="addDebitoMovimiento(event)" class="space-y-2">
+                <div class="grid grid-cols-3 gap-2">
+                  <select
+                    id="debito-mov-cuenta"
+                    class="w-full px-2.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800">
+                    ${debito.cuentas.map(acc => `<option value="${escapeHTML(acc.id)}">${escapeHTML(acc.nombre)}</option>`).join('')}
+                  </select>
+                  <select
+                    id="debito-mov-tipo"
+                    class="w-full px-2.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-semibold text-slate-800">
+                    <option value="cargo">Cargo (-)</option>
+                    <option value="abono">Abono (+)</option>
+                  </select>
+                  <input
+                    id="debito-mov-monto"
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    required
+                    placeholder="Monto ($)"
+                    class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400"
+                  />
+                </div>
+                <div class="flex gap-2">
+                  <input
+                    id="debito-mov-concepto"
+                    type="text"
+                    placeholder="Concepto (ej. Súper, transferencia, pago)"
+                    class="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400"
+                  />
+                  <button
+                    type="submit"
+                    class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs sm:text-sm font-bold transition shrink-0">
+                    + Registrar
+                  </button>
+                </div>
+              </form>
+
+              ${Array.isArray(debito.movimientos) && debito.movimientos.length > 0 ? `
+                <div class="divide-y divide-slate-100 border-t border-slate-100 pt-2 max-h-60 overflow-y-auto">
+                  ${debito.movimientos.map(m => {
+                    const isAbono = m.tipo === 'abono';
+                    return `
+                      <div class="py-2 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                          <p class="text-xs sm:text-sm font-semibold text-slate-800 truncate">${escapeHTML(m.concepto || (isAbono ? 'Abono' : 'Cargo'))}</p>
+                          <p class="text-[11px] text-slate-500">
+                            ${m.cuentaNombre ? `${escapeHTML(m.cuentaNombre)} · ` : ''}${m.fecha ? formatShortDateES(m.fecha) : ''} · Saldo restante: <strong class="text-blue-700">${formatMoney(m.saldoRestante ?? debito.saldo)}</strong>
+                          </p>
+                        </div>
+                        <span class="text-xs sm:text-sm font-extrabold shrink-0 ${isAbono ? 'text-blue-600' : 'text-rose-600'}">
+                          ${isAbono ? '+' : '-'}${formatMoney(m.monto)}
+                        </span>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              ` : `<p class="text-xs text-slate-400">Sin movimientos registrados aún.</p>`}
+            </div>
+          ` : ''}
+        </section>
+
+        <!-- Menú Desplegable C: Saldo Mensual / Compras del Mes (incluye mensualidades del mes actual) -->
+        <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70">
+          <div class="flex items-center justify-between gap-2">
+            <button type="button" onclick="toggleTarjetasSection('saldoMes')" class="flex items-center gap-2 text-left flex-1 min-w-0">
+              <div class="min-w-0">
+                <h2 class="text-sm sm:text-base font-bold text-slate-900 truncate">Compras y saldo del mes</h2>
+                ${!state.tarjetasOpen.saldoMes
+                  ? `<p class="text-xs font-medium text-slate-600 truncate mt-0.5">${escapeHTML(formatYearMonthES(state.selectedMonth))}: ${formatMoney(monthTotal)}</p>`
+                  : `<p class="text-xs text-slate-500">Compras del mes + mensualidades del mes actual</p>`
+                }
+              </div>
+              ${secChevron(state.tarjetasOpen.saldoMes)}
+            </button>
+            <input
+              type="month"
+              value="${escapeHTML(state.selectedMonth)}"
+              onchange="changeSelectedMonth(this.value)"
+              aria-label="Seleccionar mes"
+              class="px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 shrink-0"
+            />
+          </div>
+
+          ${state.tarjetasOpen.saldoMes ? `
+            <div class="mt-3 space-y-3">
+              <div class="rounded-2xl bg-slate-900 text-white p-3.5 flex items-center justify-between">
+                <div>
+                  <span class="text-[11px] text-slate-300 block">Deuda / saldo total en ${escapeHTML(formatYearMonthES(state.selectedMonth))}</span>
+                  <span class="text-xl font-extrabold">${formatMoney(monthTotal)}</span>
+                  ${installmentsCurrentMonth > 0
+                    ? `<span class="text-[11px] text-indigo-300 block mt-0.5">Incluye ${formatMoney(installmentsCurrentMonth)} de compras a meses</span>`
+                    : ''
+                  }
+                </div>
+                <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-white/15">
+                  ${monthCompras.length} ${monthCompras.length === 1 ? 'compra' : 'compras'}
+                </span>
+              </div>
+
+              ${Object.keys(byCardMap).length > 0 ? `
+                <div class="flex flex-wrap gap-2">
+                  ${Object.entries(byCardMap).map(([cName, sum]) => `
+                    <span class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-slate-100 text-slate-800 border border-slate-200/70">
+                      ${escapeHTML(cName)}: <strong>${formatMoney(sum)}</strong>
+                    </span>
+                  `).join('')}
+                </div>
+              ` : ''}
+
+              <form onsubmit="addMonthlyPurchase(event)" class="space-y-2 pt-1">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <select
+                    id="compra-tarjeta"
+                    class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-800">
+                    ${tarjetas.length > 0
+                      ? tarjetas.map(c => `<option value="${escapeHTML(c.nombre)}">${escapeHTML(c.nombre)}</option>`).join('')
+                      : `<option value="Tarjeta General">Tarjeta General</option>`
+                    }
+                  </select>
+                  <input
+                    id="compra-monto"
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    required
+                    placeholder="Monto de la compra ($)"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400"
+                  />
+                </div>
+                <div class="flex gap-2">
+                  <input
+                    id="compra-concepto"
+                    type="text"
+                    placeholder="Concepto (ej. Súper, gasolina, farmacia)"
+                    class="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400"
+                  />
+                  <button
+                    type="submit"
+                    class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs sm:text-sm font-bold transition shrink-0">
+                    + Sumar al mes
+                  </button>
+                </div>
+              </form>
+
+              ${monthCompras.length > 0 ? `
+                <div class="divide-y divide-slate-100 border-t border-slate-100 pt-2">
+                  ${monthCompras.map(c => `
+                    <div class="py-2 flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <p class="text-xs sm:text-sm font-semibold text-slate-800 truncate">
+                          ${escapeHTML(c.concepto || 'Compra del mes')}
+                        </p>
+                        <p class="text-[11px] text-slate-500">${escapeHTML(c.tarjetaNombre || 'General')}</p>
+                      </div>
+                      <div class="flex items-center gap-2 shrink-0">
+                        <span class="text-xs sm:text-sm font-bold text-slate-900">${formatMoney(c.monto)}</span>
+                        <button type="button" onclick="deleteMonthlyPurchase('${c.id}')" class="text-slate-400 hover:text-rose-600 p-1">
                           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                           </svg>
                         </button>
                       </div>
                     </div>
-
-                    ${evalItem ? `
-                      <p class="text-xs mt-2.5 pt-2.5 border-t border-black/10 ${textCls}">
-                        ${escapeHTML(evalItem.reason)}
-                      </p>
-                    ` : ''}
-                    ${card.nota ? `
-                      <p class="text-[11px] mt-1 ${subCls}">${escapeHTML(card.nota)}</p>
-                    ` : ''}
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          `}
-        </section>
-
-        <!-- Sección B: Saldo Mensual / Compras del Mes -->
-        <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 class="text-sm sm:text-base font-bold text-slate-900">Compras y saldo del mes</h2>
-              <p class="text-xs text-slate-500">Agrega compras mensuales a tu saldo acumulado</p>
-            </div>
-            <input
-              type="month"
-              value="${escapeHTML(state.selectedMonth)}"
-              onchange="changeSelectedMonth(this.value)"
-              aria-label="Seleccionar mes"
-              class="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800"
-            />
-          </div>
-
-          <div class="rounded-2xl bg-slate-900 text-white p-3.5 flex items-center justify-between">
-            <div>
-              <span class="text-[11px] text-slate-300 block">Total acumulado en ${escapeHTML(formatYearMonthES(state.selectedMonth))}</span>
-              <span class="text-xl font-extrabold">${formatMoney(monthTotal)}</span>
-            </div>
-            <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-white/15">
-              ${monthCompras.length} ${monthCompras.length === 1 ? 'compra' : 'compras'}
-            </span>
-          </div>
-
-          ${Object.keys(byCardMap).length > 0 ? `
-            <div class="flex flex-wrap gap-2">
-              ${Object.entries(byCardMap).map(([cName, sum]) => `
-                <span class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-slate-100 text-slate-800 border border-slate-200/70">
-                  ${escapeHTML(cName)}: <strong>${formatMoney(sum)}</strong>
-                </span>
-              `).join('')}
-            </div>
-          ` : ''}
-
-          <form onsubmit="addMonthlyPurchase(event)" class="space-y-2 pt-1">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <select
-                id="compra-tarjeta"
-                class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-800">
-                ${tarjetas.length > 0
-                  ? tarjetas.map(c => `<option value="${escapeHTML(c.nombre)}">${escapeHTML(c.nombre)}</option>`).join('')
-                  : `<option value="Tarjeta General">Tarjeta General</option>`
-                }
-              </select>
-              <input
-                id="compra-monto"
-                type="number"
-                step="0.01"
-                min="0.01"
-                required
-                placeholder="Monto de la compra ($)"
-                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400"
-              />
-            </div>
-            <div class="flex gap-2">
-              <input
-                id="compra-concepto"
-                type="text"
-                placeholder="Concepto (ej. Súper, gasolina, farmacia)"
-                class="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400"
-              />
-              <button
-                type="submit"
-                class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs sm:text-sm font-bold transition shrink-0">
-                + Sumar al mes
-              </button>
-            </div>
-          </form>
-
-          ${monthCompras.length > 0 ? `
-            <div class="divide-y divide-slate-100 border-t border-slate-100 pt-2">
-              ${monthCompras.map(c => `
-                <div class="py-2 flex items-center justify-between gap-2">
-                  <div class="min-w-0">
-                    <p class="text-xs sm:text-sm font-semibold text-slate-800 truncate">
-                      ${escapeHTML(c.concepto || 'Compra del mes')}
-                    </p>
-                    <p class="text-[11px] text-slate-500">${escapeHTML(c.tarjetaNombre || 'General')}</p>
-                  </div>
-                  <div class="flex items-center gap-2 shrink-0">
-                    <span class="text-xs sm:text-sm font-bold text-slate-900">${formatMoney(c.monto)}</span>
-                    <button type="button" onclick="deleteMonthlyPurchase('${c.id}')" class="text-slate-400 hover:text-rose-600 p-1">
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                      </svg>
-                    </button>
-                  </div>
+                  `).join('')}
                 </div>
-              `).join('')}
+              ` : ''}
             </div>
           ` : ''}
         </section>
 
-        <!-- Sección C: Deudas a Meses (Meses sin intereses / Planes a meses) -->
-        <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70 space-y-3">
+        <!-- Menú Desplegable D: Deudas a Meses -->
+        <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70">
           <div class="flex items-center justify-between gap-2">
-            <div>
-              <h2 class="text-sm sm:text-base font-bold text-slate-900">Deudas a meses</h2>
-              <p class="text-xs text-slate-500">Controla mensualidades, pagos realizados o si ya se liquidó</p>
-            </div>
+            <button type="button" onclick="toggleTarjetasSection('deudasMeses')" class="flex items-center gap-2 text-left flex-1 min-w-0">
+              <div class="min-w-0">
+                <h2 class="text-sm sm:text-base font-bold text-slate-900 truncate">Deudas a meses</h2>
+                ${!state.tarjetasOpen.deudasMeses
+                  ? `<p class="text-xs font-medium text-slate-600 truncate mt-0.5">${deudas.length} ${deudas.length === 1 ? 'plan' : 'planes'} · Mensualidad mes actual: ${formatMoney(installmentsCurrentMonth)}</p>`
+                  : `<p class="text-xs text-slate-500">Suma su cuota mensual al mes actual y marca pagos</p>`
+                }
+              </div>
+              ${secChevron(state.tarjetasOpen.deudasMeses)}
+            </button>
             <button
               type="button"
               onclick="openDeudaMesModal()"
               class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-xs font-bold transition shrink-0">
-              + Deuda a meses
+              + Nueva deuda
             </button>
           </div>
 
-          ${deudas.length === 0 ? `
-            <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 text-center">
-              <p class="text-xs sm:text-sm text-slate-600">No tienes compras o deudas a meses registradas.</p>
-            </div>
-          ` : `
-            <div class="space-y-3">
-              ${deudas.map(d => {
+          ${state.tarjetasOpen.deudasMeses ? `
+            <div class="mt-3 space-y-2.5">
+              ${deudas.length === 0 ? `
+                <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 text-center">
+                  <p class="text-xs sm:text-sm text-slate-500">No tienes compras a meses registradas.</p>
+                </div>
+              ` : deudas.map(d => {
                 const totales = Math.max(1, parseInt(d.mesesTotales, 10) || 1);
                 const pagados = Math.min(totales, Math.max(0, parseInt(d.mesesPagados, 10) || 0));
-                const isPaidOff = d.pagada || pagados >= totales;
-                const pct = isPaidOff ? 100 : Math.round((pagados / totales) * 100);
                 const mensualidad = (Number(d.montoTotal) || 0) / totales;
-                const restante = isPaidOff ? 0 : Math.max(0, (Number(d.montoTotal) || 0) - (mensualidad * pagados));
-                const linkedCard = tarjetas.find(c => c.id === d.tarjetaId);
+                const restante = Math.max(0, (Number(d.montoTotal) || 0) - (mensualidad * pagados));
+                const pct = Math.round((pagados / totales) * 100);
+                const isPaidOff = d.pagada || pagados >= totales;
+                const linkedCard = state.data.tarjetas.find(c => c.id === d.tarjetaId);
 
                 return `
-                  <div class="rounded-2xl p-4 border ${isPaidOff ? 'bg-emerald-50/50 border-emerald-200' : 'bg-slate-50/70 border-slate-200/80'} space-y-2.5">
+                  <div class="rounded-2xl p-4 bg-slate-50/90 border border-slate-200/80 space-y-2.5">
                     <div class="flex items-start justify-between gap-2">
                       <div class="min-w-0">
                         <div class="flex items-center gap-2 flex-wrap">
                           <h3 class="text-sm font-bold text-slate-900">${escapeHTML(d.concepto)}</h3>
                           ${isPaidOff
                             ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Ya pagada</span>`
-                            : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">${pagados}/${totales} meses</span>`
+                            : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">${pagados}/${totales} meses</span>`
                           }
+                          ${linkedCard ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">${escapeHTML(linkedCard.nombre)}</span>` : ''}
                         </div>
-                        <p class="text-xs text-slate-600 mt-0.5">
-                          Total: <strong>${formatMoney(d.montoTotal)}</strong> · Mensualidad aprox.: <strong>${formatMoney(mensualidad)}</strong>
-                          ${linkedCard ? ` · <span class="font-semibold" style="color:${escapeHTML(linkedCard.color)}">${escapeHTML(linkedCard.nombre)}</span>` : ''}
+                        <p class="text-xs text-slate-600 mt-1">
+                          Total: <strong>${formatMoney(d.montoTotal)}</strong> · Cuota mensual: <strong>${formatMoney(mensualidad)}</strong> · Restante: <strong>${formatMoney(restante)}</strong>
                         </p>
                       </div>
-                      <div class="text-right shrink-0">
-                        <span class="text-[11px] text-slate-500 block">Restante</span>
-                        <span class="text-sm font-extrabold ${isPaidOff ? 'text-emerald-700' : 'text-slate-900'}">${formatMoney(restante)}</span>
-                      </div>
-                    </div>
-
-                    <!-- Barra de progreso -->
-                    <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
-                      <div class="h-full rounded-full transition-all ${isPaidOff ? 'bg-emerald-500' : 'bg-indigo-600'}" style="width: ${pct}%"></div>
-                    </div>
-
-                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-                      <div class="flex items-center gap-2">
-                        ${!isPaidOff ? `
-                          <button
-                            type="button"
-                            onclick="registrarMesPagado('${d.id}')"
-                            class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-bold transition">
-                            +1 mes pagado
-                          </button>
-                        ` : ''}
-                        <button
-                          type="button"
-                          onclick="toggleDeudaPagadaCompleta('${d.id}')"
-                          class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold transition">
-                          ${isPaidOff ? 'Reabrir deuda' : 'Marcar ya pagada'}
-                        </button>
-                      </div>
-
-                      <button
-                        type="button"
-                        onclick="deleteDeudaMes('${d.id}')"
-                        aria-label="Eliminar deuda a meses"
-                        class="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+                      <button type="button" onclick="deleteDeudaMes('${d.id}')" aria-label="Eliminar deuda" class="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                          <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                         </svg>
+                      </button>
+                    </div>
+
+                    <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                      <div class="h-full ${isPaidOff ? 'bg-emerald-500' : 'bg-indigo-600'} transition-all" style="width:${pct}%"></div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2 pt-1">
+                      ${!isPaidOff ? `
+                        <button type="button" onclick="registrarMesPagado('${d.id}')" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold active:scale-95 transition">
+                          Registrar 1 mes pagado
+                        </button>
+                      ` : ''}
+                      <button type="button" onclick="toggleDeudaPagadaCompleta('${d.id}')" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-100 transition">
+                        ${isPaidOff ? 'Marcar no pagada' : 'Marcar ya pagada'}
                       </button>
                     </div>
                   </div>
                 `;
-              })}
+              }).join('')}
             </div>
-          `}
+          ` : ''}
         </section>
       `;
     }
 
-    // Modal para crear o editar una tarjeta con selector de color visual
+    function toggleInicioSection(key) {
+      if (!state.inicioOpen || !(key in state.inicioOpen)) return;
+      state.inicioOpen[key] = !state.inicioOpen[key];
+      saveState();
+      render();
+    }
+
+    function toggleTarjetasSection(key) {
+      if (!state.tarjetasOpen || !(key in state.tarjetasOpen)) return;
+      state.tarjetasOpen[key] = !state.tarjetasOpen[key];
+      saveState();
+      render();
+    }
+
+    // Modal para crear o editar una tarjeta con color, fecha límite pago, intervalo preestablecido de uso, saldo y disponible
     function openCardModal(cardId = null) {
       const existing = cardId ? state.data.tarjetas.find(c => c.id === cardId) : null;
       const currentColor = existing?.color || '#4f46e5';
+      const currentDisp = existing ? getCardAvailableCredit(existing) : '';
+      const usoModo = existing?.usoModo || 'all';
+      const usoIni = existing?.usoDiaInicio || 1;
+      const usoFin = existing?.usoDiaFin || 15;
 
       openModal(`
         <div class="p-5 border-b border-slate-100 flex items-center justify-between">
@@ -2049,7 +2986,7 @@
           <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">✕</button>
         </div>
 
-        <form onsubmit="saveCardForm(event, '${existing ? existing.id : ''}')" class="p-5 space-y-4 overflow-y-auto">
+        <form onsubmit="saveCardForm(event, '${existing ? existing.id : ''}')" class="p-5 space-y-3.5 overflow-y-auto">
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">Nombre de la tarjeta</label>
             <input
@@ -2076,15 +3013,92 @@
               />
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Límite (opcional)</label>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Fecha límite de pago</label>
+              <input
+                id="modal-card-limite-pago"
+                type="text"
+                value="${escapeHTML(existing?.fechaLimitePago || '')}"
+                placeholder="Ej. Día 5 o 20 días tras corte"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900"
+              />
+            </div>
+          </div>
+
+          <!-- Intervalo preestablecido de uso por día del mes -->
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+            <label class="block text-xs font-bold text-slate-700">Intervalo recomendado de uso (días del mes)</label>
+            <select
+              id="modal-card-uso-modo"
+              onchange="toggleUsageRangeInputs()"
+              class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-semibold text-slate-800">
+              <option value="all" ${usoModo === 'all' ? 'selected' : ''}>Todos los días del mes</option>
+              <option value="range" ${usoModo === 'range' ? 'selected' : ''}>Rango de días del mes (inicio a fin)</option>
+              <option value="after_cut" ${usoModo === 'after_cut' ? 'selected' : ''}>Días posteriores al corte</option>
+            </select>
+
+            <div id="modal-card-range-wrap" class="grid grid-cols-2 gap-2 pt-1 ${usoModo === 'range' ? '' : 'hidden'}">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Día inicio (1–31)</label>
+                <input
+                  id="modal-card-uso-ini"
+                  type="number"
+                  min="1"
+                  max="31"
+                  value="${usoIni}"
+                  class="w-full px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm text-slate-900"
+                />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Día fin (1–31)</label>
+                <input
+                  id="modal-card-uso-fin"
+                  type="number"
+                  min="1"
+                  max="31"
+                  value="${usoFin}"
+                  class="w-full px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm text-slate-900"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Límite ($)</label>
               <input
                 id="modal-card-limite"
                 type="number"
                 step="0.01"
                 min="0"
-                value="${existing?.limite || ''}"
-                placeholder="Ej. 25000"
-                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900"
+                value="${existing?.limite ?? ''}"
+                placeholder="25000"
+                oninput="autoCalcAvailableCredit()"
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900"
+              />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Saldo ($)</label>
+              <input
+                id="modal-card-saldo"
+                type="number"
+                step="0.01"
+                min="0"
+                value="${existing?.saldo ?? 0}"
+                placeholder="0"
+                oninput="autoCalcAvailableCredit()"
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900"
+              />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Disponible ($)</label>
+              <input
+                id="modal-card-disponible"
+                type="number"
+                step="0.01"
+                min="0"
+                value="${currentDisp}"
+                placeholder="0"
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900"
               />
             </div>
           </div>
@@ -2138,6 +3152,25 @@
       `);
     }
 
+    function toggleUsageRangeInputs() {
+      const modoEl = document.getElementById('modal-card-uso-modo');
+      const wrapEl = document.getElementById('modal-card-range-wrap');
+      if (!modoEl || !wrapEl) return;
+      wrapEl.classList.toggle('hidden', modoEl.value !== 'range');
+    }
+
+    function autoCalcAvailableCredit() {
+      const limEl = document.getElementById('modal-card-limite');
+      const salEl = document.getElementById('modal-card-saldo');
+      const dispEl = document.getElementById('modal-card-disponible');
+      if (!limEl || !salEl || !dispEl) return;
+      if (limEl.value !== '') {
+        const lim = parseFloat(limEl.value) || 0;
+        const sal = parseFloat(salEl.value) || 0;
+        dispEl.value = Math.max(0, Number((lim - sal).toFixed(2)));
+      }
+    }
+
     function selectCardColor(hex) {
       const colorInput = document.getElementById('modal-card-color');
       if (colorInput) {
@@ -2155,30 +3188,49 @@
       e.preventDefault();
       const nombre = document.getElementById('modal-card-nombre').value.trim();
       const diaCorte = Math.min(31, Math.max(1, parseInt(document.getElementById('modal-card-corte').value, 10) || 1));
+      const fechaLimitePago = document.getElementById('modal-card-limite-pago').value.trim();
+      const usoModo = document.getElementById('modal-card-uso-modo')?.value || 'all';
+      const usoDiaInicio = Math.min(31, Math.max(1, parseInt(document.getElementById('modal-card-uso-ini')?.value, 10) || 1));
+      const usoDiaFin = Math.min(31, Math.max(1, parseInt(document.getElementById('modal-card-uso-fin')?.value, 10) || 31));
       const limiteVal = document.getElementById('modal-card-limite').value;
+      const saldoVal = document.getElementById('modal-card-saldo').value;
+      const dispVal = document.getElementById('modal-card-disponible').value;
       const color = document.getElementById('modal-card-color').value || '#4f46e5';
       const nota = document.getElementById('modal-card-nota').value.trim();
 
       if (!nombre) return;
 
+      const limiteNum = limiteVal !== '' ? parseFloat(limiteVal) : null;
+      const saldoNum = saldoVal !== '' ? parseFloat(saldoVal) : 0;
+      const dispNum = dispVal !== ''
+        ? parseFloat(dispVal)
+        : (limiteNum !== null ? Math.max(0, limiteNum - saldoNum) : 0);
+
+      const cardPayload = {
+        nombre,
+        diaCorte,
+        fechaLimitePago,
+        usoModo,
+        usoDiaInicio,
+        usoDiaFin,
+        diasUso: formatUsageInterval({ usoModo, usoDiaInicio, usoDiaFin, diaCorte }),
+        limite: limiteNum,
+        saldo: saldoNum,
+        creditoDisponible: dispNum,
+        color,
+        nota
+      };
+
       if (editId) {
         const card = state.data.tarjetas.find(c => c.id === editId);
         if (card) {
-          card.nombre = nombre;
-          card.diaCorte = diaCorte;
-          card.limite = limiteVal ? parseFloat(limiteVal) : null;
-          card.color = color;
-          card.nota = nota;
+          Object.assign(card, cardPayload);
         }
         showToast('Tarjeta actualizada', 'success');
       } else {
         state.data.tarjetas.push({
           id: generateId('crd'),
-          nombre,
-          diaCorte,
-          limite: limiteVal ? parseFloat(limiteVal) : null,
-          color,
-          nota
+          ...cardPayload
         });
         showToast('Tarjeta agregada', 'success');
       }
@@ -2193,6 +3245,142 @@
       saveState();
       render();
       showToast('Tarjeta eliminada', 'info');
+    }
+
+    function openDebitoAccountModal(accountId = null) {
+      const deb = normalizeDebitoAndCash(state.data.debito);
+      state.data.debito = deb;
+      const existing = accountId ? deb.cuentas.find(a => a.id === accountId) : null;
+
+      openModal(`
+        <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="text-base font-bold text-slate-900">${existing ? 'Editar cuenta' : 'Agregar débito o efectivo'}</h3>
+          <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">✕</button>
+        </div>
+        <form onsubmit="saveDebitoAccountForm(event, '${existing ? existing.id : ''}')" class="p-5 space-y-3.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Tipo</label>
+            <select
+              id="modal-acc-tipo"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-semibold text-slate-800">
+              <option value="debito" ${(existing?.tipo || 'debito') === 'debito' ? 'selected' : ''}>Tarjeta de Débito</option>
+              <option value="efectivo" ${existing?.tipo === 'efectivo' ? 'selected' : ''}>Efectivo</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nombre</label>
+            <input
+              id="modal-acc-nombre"
+              type="text"
+              required
+              value="${escapeHTML(existing?.nombre || '')}"
+              placeholder="Ej. Débito BBVA, Efectivo casa..."
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Saldo disponible ($)</label>
+            <input
+              id="modal-acc-saldo"
+              type="number"
+              step="0.01"
+              min="0"
+              required
+              value="${Number(existing?.saldo) || 0}"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900"
+            />
+          </div>
+          <div class="pt-2 flex gap-2">
+            <button type="button" onclick="closeModal()" class="flex-1 py-3 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold">Cancelar</button>
+            <button type="submit" class="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold">Guardar</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveDebitoAccountForm(e, editId) {
+      e.preventDefault();
+      const tipo = document.getElementById('modal-acc-tipo').value === 'efectivo' ? 'efectivo' : 'debito';
+      const nombre = document.getElementById('modal-acc-nombre').value.trim();
+      const saldo = Math.max(0, parseFloat(document.getElementById('modal-acc-saldo').value) || 0);
+      if (!nombre) return;
+
+      const deb = normalizeDebitoAndCash(state.data.debito);
+      const color = tipo === 'efectivo' ? '#0284c7' : '#2563eb';
+
+      if (editId) {
+        const acc = deb.cuentas.find(a => a.id === editId);
+        if (acc) {
+          acc.tipo = tipo;
+          acc.nombre = nombre;
+          acc.saldo = saldo;
+          acc.color = color;
+        }
+      } else {
+        deb.cuentas.push({
+          id: generateId(tipo === 'efectivo' ? 'csh' : 'deb'),
+          tipo,
+          nombre,
+          color,
+          saldo
+        });
+      }
+
+      deb.saldo = Number(deb.cuentas.reduce((sum, a) => sum + (Number(a.saldo) || 0), 0).toFixed(2));
+      const firstDeb = deb.cuentas.find(a => a.tipo === 'debito') || deb.cuentas[0];
+      if (firstDeb) deb.nombre = firstDeb.nombre;
+      state.data.debito = deb;
+
+      saveState();
+      closeModal();
+      render();
+      showToast('Saldo actualizado', 'success');
+    }
+
+    function addDebitoMovimiento(e) {
+      e.preventDefault();
+      const cuentaIdEl = document.getElementById('debito-mov-cuenta');
+      const tipoEl = document.getElementById('debito-mov-tipo');
+      const montoEl = document.getElementById('debito-mov-monto');
+      const conceptoEl = document.getElementById('debito-mov-concepto');
+
+      const tipo = tipoEl.value === 'abono' ? 'abono' : 'cargo';
+      const monto = parseFloat(montoEl.value);
+      const concepto = conceptoEl.value.trim();
+
+      if (isNaN(monto) || monto <= 0) return;
+
+      const deb = normalizeDebitoAndCash(state.data.debito);
+      const targetAcc = deb.cuentas.find(a => a.id === cuentaIdEl?.value) || deb.cuentas[0];
+      if (!targetAcc) return;
+
+      const accSaldo = Number(targetAcc.saldo) || 0;
+      const nextAccSaldo = tipo === 'abono'
+        ? Number((accSaldo + monto).toFixed(2))
+        : Math.max(0, Number((accSaldo - monto).toFixed(2)));
+      targetAcc.saldo = nextAccSaldo;
+
+      const nextTotalSaldo = Number(deb.cuentas.reduce((sum, a) => sum + (Number(a.saldo) || 0), 0).toFixed(2));
+      deb.saldo = nextTotalSaldo;
+
+      if (!Array.isArray(deb.movimientos)) {
+        deb.movimientos = [];
+      }
+
+      deb.movimientos.unshift({
+        id: generateId('mov'),
+        tipo,
+        monto,
+        cuentaNombre: targetAcc.nombre,
+        concepto: concepto || (tipo === 'abono' ? 'Abono' : 'Cargo'),
+        fecha: toISODateLocal(getTodayDate()),
+        saldoRestante: nextTotalSaldo
+      });
+
+      state.data.debito = deb;
+      saveState();
+      render();
+      showToast(`Movimiento registrado · Saldo disponible: ${formatMoney(nextTotalSaldo)}`, 'success');
     }
 
     function changeSelectedMonth(ym) {
@@ -2218,19 +3406,30 @@
         monto
       });
 
+      const linkedCard = state.data.tarjetas.find(c => c.nombre === tarjetaNombre);
+      if (linkedCard) {
+        adjustCardAvailableCredit(linkedCard.id, -monto);
+      }
+
       saveState();
       render();
-      showToast('Compra agregada al saldo del mes', 'success');
+      showToast('Compra agregada al saldo del mes y disponible actualizado', 'success');
     }
 
     function deleteMonthlyPurchase(id) {
+      const target = state.data.comprasMensuales.find(c => c.id === id);
+      if (target) {
+        const linkedCard = state.data.tarjetas.find(c => c.nombre === target.tarjetaNombre);
+        if (linkedCard) {
+          adjustCardAvailableCredit(linkedCard.id, Number(target.monto) || 0);
+        }
+      }
       state.data.comprasMensuales = state.data.comprasMensuales.filter(c => c.id !== id);
       saveState();
       render();
       showToast('Compra eliminada', 'info');
     }
 
-    // Modal para agregar deuda a meses
     function openDeudaMesModal() {
       const cards = state.data.tarjetas;
       openModal(`
@@ -2301,6 +3500,11 @@
             </div>
           </div>
 
+          <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 pt-1">
+            <input id="modal-deuda-sumar-mes" type="checkbox" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+            <span>Sumar su cuota mensual automáticamente a la deuda del mes actual</span>
+          </label>
+
           <div class="pt-2 flex gap-2">
             <button type="button" onclick="closeModal()" class="flex-1 py-3 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold">
               Cancelar
@@ -2320,6 +3524,7 @@
       const mesesTotales = Math.max(1, parseInt(document.getElementById('modal-deuda-meses').value, 10) || 1);
       const mesesPagados = Math.min(mesesTotales, Math.max(0, parseInt(document.getElementById('modal-deuda-pagados').value, 10) || 0));
       const tarjetaId = document.getElementById('modal-deuda-tarjeta').value || '';
+      const sumarMesActual = Boolean(document.getElementById('modal-deuda-sumar-mes')?.checked);
 
       if (!concepto || isNaN(montoTotal) || montoTotal <= 0) return;
 
@@ -2330,38 +3535,66 @@
         mesesTotales,
         mesesPagados,
         tarjetaId,
+        sumarMesActual,
         pagada: mesesPagados >= mesesTotales
       });
+
+      // Al registrar una nueva deuda a meses en tarjeta, se reduce su monto disponible
+      if (tarjetaId) {
+        adjustCardAvailableCredit(tarjetaId, -montoTotal);
+      }
 
       saveState();
       closeModal();
       render();
-      showToast('Deuda a meses registrada', 'success');
+      showToast('Deuda a meses registrada y sumada al mes actual', 'success');
     }
 
     function registrarMesPagado(id) {
       const d = state.data.deudasMeses.find(item => item.id === id);
       if (!d) return;
       const totales = Math.max(1, parseInt(d.mesesTotales, 10) || 1);
-      d.mesesPagados = Math.min(totales, (parseInt(d.mesesPagados, 10) || 0) + 1);
+      const prevPagados = Math.min(totales, Math.max(0, parseInt(d.mesesPagados, 10) || 0));
+      if (prevPagados >= totales) return;
+
+      d.mesesPagados = prevPagados + 1;
       if (d.mesesPagados >= totales) {
         d.pagada = true;
       }
+
+      // Cada pago de mensualidad libera/modifica el crédito disponible de la tarjeta vinculada
+      if (d.tarjetaId) {
+        const cuota = (Number(d.montoTotal) || 0) / totales;
+        adjustCardAvailableCredit(d.tarjetaId, cuota);
+      }
+
       saveState();
       render();
-      showToast(d.pagada ? '¡Deuda a meses liquidada por completo!' : `Mes pagado (${d.mesesPagados}/${totales})`, 'success');
+      showToast(d.pagada ? '¡Deuda a meses liquidada por completo!' : `Mes pagado (${d.mesesPagados}/${totales}) · Disponible actualizado`, 'success');
     }
 
     function toggleDeudaPagadaCompleta(id) {
       const d = state.data.deudasMeses.find(item => item.id === id);
       if (!d) return;
       const totales = Math.max(1, parseInt(d.mesesTotales, 10) || 1);
-      d.pagada = !d.pagada;
+      const prevPagados = Math.min(totales, Math.max(0, parseInt(d.mesesPagados, 10) || 0));
+      const cuota = (Number(d.montoTotal) || 0) / totales;
+      const wasPaidOff = d.pagada || prevPagados >= totales;
+
+      d.pagada = !wasPaidOff;
       if (d.pagada) {
+        const mesesRestantes = Math.max(0, totales - prevPagados);
         d.mesesPagados = totales;
-      } else if (d.mesesPagados >= totales) {
+        if (d.tarjetaId && mesesRestantes > 0) {
+          adjustCardAvailableCredit(d.tarjetaId, cuota * mesesRestantes);
+        }
+      } else {
         d.mesesPagados = Math.max(0, totales - 1);
+        if (d.tarjetaId) {
+          adjustCardAvailableCredit(d.tarjetaId, -cuota);
+        }
       }
+
       saveState();
       render();
       showToast(d.pagada ? 'Marcada como ya pagada' : 'Deuda reabierta', 'info');
@@ -2470,13 +3703,22 @@
         try {
           const parsed = JSON.parse(e.target.result);
           const incoming = parsed.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+          const incDeb = incoming.debito && typeof incoming.debito === 'object' ? incoming.debito : {};
 
           state.data = {
             tareas: Array.isArray(incoming.tareas) ? incoming.tareas : [],
             mandado: Array.isArray(incoming.mandado) ? incoming.mandado : [],
             inventario: Array.isArray(incoming.inventario) ? incoming.inventario : [],
             recibos: Array.isArray(incoming.recibos) ? incoming.recibos : [],
+            suscripciones: Array.isArray(incoming.suscripciones) ? incoming.suscripciones : [],
             tarjetas: Array.isArray(incoming.tarjetas) ? incoming.tarjetas : [],
+            debito: {
+              nombre: incDeb.nombre || 'Tarjeta de Débito',
+              color: incDeb.color || '#059669',
+              saldo: Number(incDeb.saldo) || 0,
+              nota: incDeb.nota || '',
+              movimientos: Array.isArray(incDeb.movimientos) ? incDeb.movimientos : []
+            },
             deudasMeses: Array.isArray(incoming.deudasMeses) ? incoming.deudasMeses : [],
             comprasMensuales: Array.isArray(incoming.comprasMensuales) ? incoming.comprasMensuales : []
           };
@@ -2518,7 +3760,15 @@
         mandado: [],
         inventario: [],
         recibos: [],
+        suscripciones: [],
         tarjetas: [],
+        debito: {
+          nombre: 'Tarjeta de Débito',
+          color: '#059669',
+          saldo: 0,
+          nota: '',
+          movimientos: []
+        },
         deudasMeses: [],
         comprasMensuales: []
       };
@@ -2551,6 +3801,260 @@
       if (e.target && e.target.id === 'modal-backdrop') {
         closeModal();
       }
+    }
+
+    // --------------------------------------------------------------------------
+    // PERSISTENCIA, EVALUACIÓN DE RECIBOS, RENDERIZADO Y UTILIDADES
+    // --------------------------------------------------------------------------
+
+    function saveState() {
+      try {
+        state.lastSavedAt = new Date().toISOString();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          tareas: state.data.tareas,
+          mandado: state.data.mandado,
+          inventario: state.data.inventario,
+          recibos: state.data.recibos,
+          suscripciones: state.data.suscripciones,
+          tarjetas: state.data.tarjetas,
+          debito: state.data.debito,
+          deudasMeses: state.data.deudasMeses,
+          comprasMensuales: state.data.comprasMensuales,
+          selectedMonth: state.selectedMonth,
+          inicioOpen: state.inicioOpen,
+          tarjetasOpen: state.tarjetasOpen,
+          lastSavedAt: state.lastSavedAt
+        }));
+      } catch (err) {
+        console.error('Error guardando en localStorage:', err);
+      }
+    }
+
+    function evaluateReceipt(recibo, today = getTodayDate()) {
+      const startToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+      const arrival = parseISODateLocal(recibo.fechaLlegada) || startToday;
+      const plazoDias = Math.max(1, parseInt(recibo.diasParaPagar, 10) || 15);
+      const vencimiento = new Date(arrival.getFullYear(), arrival.getMonth(), arrival.getDate() + plazoDias);
+      const msPerDay = 1000 * 60 * 60 * 24;
+      const daysUntilDue = Math.round((vencimiento - startToday) / msPerDay);
+
+      if (recibo.pagado) {
+        return {
+          status: 'pagado',
+          label: 'Pagado',
+          isAlert: false,
+          domiciliadoAlert: false,
+          vencimiento,
+          daysUntilDue
+        };
+      }
+
+      const domiciliadoAlert = Boolean(recibo.domiciliado) && daysUntilDue === 1;
+
+      if (daysUntilDue < 0) {
+        return {
+          status: 'vencido',
+          label: `Vencido hace ${Math.abs(daysUntilDue)} ${Math.abs(daysUntilDue) === 1 ? 'día' : 'días'}`,
+          isAlert: true,
+          domiciliadoAlert: false,
+          vencimiento,
+          daysUntilDue
+        };
+      }
+
+      if (domiciliadoAlert) {
+        return {
+          status: 'activo',
+          label: 'Vence mañana · Revisar cargo domiciliado',
+          isAlert: true,
+          domiciliadoAlert: true,
+          vencimiento,
+          daysUntilDue
+        };
+      }
+
+      if (startToday < arrival) {
+        const daysUntilArrival = Math.max(1, Math.round((arrival - startToday) / msPerDay));
+        return {
+          status: 'programado',
+          label: `Llega en ${daysUntilArrival} ${daysUntilArrival === 1 ? 'día' : 'días'}`,
+          isAlert: false,
+          domiciliadoAlert: false,
+          vencimiento,
+          daysUntilDue
+        };
+      }
+
+      return {
+        status: 'activo',
+        label: daysUntilDue === 0
+          ? 'Vence hoy · Por pagar'
+          : `Por pagar · Quedan ${daysUntilDue} ${daysUntilDue === 1 ? 'día' : 'días'}`,
+        isAlert: true,
+        domiciliadoAlert: false,
+        vencimiento,
+        daysUntilDue
+      };
+    }
+
+    function render() {
+      const today = getTodayDate();
+
+      const headerTitleEl = document.getElementById('header-title');
+      const headerDateEl = document.getElementById('header-date');
+      const headerIconEl = document.getElementById('header-icon-badge');
+      const mainEl = document.getElementById('main-content');
+
+      const tabTitles = {
+        inicio: 'Hoy y Recordatorios',
+        tareas: 'Tareas de Casa',
+        mandado: 'Mandado e Inventario',
+        recibos: 'Recibos y Suscripciones',
+        tarjetas: 'Tarjetas y Meses'
+      };
+
+      if (headerTitleEl) headerTitleEl.textContent = tabTitles[state.activeTab] || 'Hogar & Tarjetas';
+      if (headerIconEl) headerIconEl.innerHTML = getHeaderIconSVG(state.activeTab);
+      if (headerDateEl) {
+        headerDateEl.textContent = today.toLocaleDateString('es-MX', {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric'
+        });
+      }
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isCurrent = btn.dataset.tab === state.activeTab;
+        btn.classList.toggle('text-indigo-600', isCurrent);
+        btn.classList.toggle('bg-indigo-50/80', isCurrent);
+        btn.classList.toggle('text-slate-500', !isCurrent);
+      });
+
+      updateBadges();
+
+      if (!mainEl) return;
+
+      try {
+        if (state.activeTab === 'inicio') {
+          mainEl.innerHTML = renderInicioTab(today);
+        } else if (state.activeTab === 'tareas') {
+          mainEl.innerHTML = renderTareasTab();
+        } else if (state.activeTab === 'mandado') {
+          mainEl.innerHTML = renderMandadoTab();
+        } else if (state.activeTab === 'recibos') {
+          mainEl.innerHTML = renderRecibosTab(today);
+        } else if (state.activeTab === 'tarjetas') {
+          mainEl.innerHTML = renderTarjetasTab();
+        }
+      } catch (err) {
+        console.error('Error renderizando vista:', err);
+        mainEl.innerHTML = `
+          <div class="bg-white rounded-3xl p-5 border border-rose-200 text-sm text-rose-700">
+            Ocurrió un problema al mostrar esta sección. Puedes abrir Respaldo arriba para revisar tus datos.
+          </div>
+        `;
+      }
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const styles = {
+        success: 'bg-emerald-900 text-white border-emerald-700',
+        danger: 'bg-rose-900 text-white border-rose-700',
+        info: 'bg-slate-900 text-white border-slate-700'
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `px-4 py-2.5 rounded-2xl border shadow-lg text-xs sm:text-sm font-semibold pointer-events-auto animate-modal ${styles[type] || styles.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.2s ease';
+        setTimeout(() => toast.remove(), 220);
+      }, 2400);
+    }
+
+    function getTodayDate() {
+      const now = new Date();
+      return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    }
+
+    function parseISODateLocal(isoStr) {
+      if (!isoStr || typeof isoStr !== 'string') return null;
+      const parts = isoStr.split('-');
+      if (parts.length !== 3) return null;
+      const y = parseInt(parts[0], 10);
+      const m = parseInt(parts[1], 10) - 1;
+      const d = parseInt(parts[2], 10);
+      if (isNaN(y) || isNaN(m) || isNaN(d)) return null;
+      return new Date(y, m, d);
+    }
+
+    function toISODateLocal(dateObj) {
+      const d = dateObj instanceof Date ? dateObj : getTodayDate();
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function formatShortDateES(isoStr) {
+      const parsed = parseISODateLocal(isoStr);
+      if (!parsed) return isoStr || '';
+      return parsed.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
+    }
+
+    function getCurrentYearMonth() {
+      const d = getTodayDate();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function formatYearMonthES(ym) {
+      if (!ym || typeof ym !== 'string' || !ym.includes('-')) return ym || '';
+      const [y, m] = ym.split('-').map(n => parseInt(n, 10));
+      if (isNaN(y) || isNaN(m)) return ym;
+      const dt = new Date(y, m - 1, 1);
+      return dt.toLocaleDateString('es-MX', { month: 'long', year: 'numeric' });
+    }
+
+    function formatMoney(amount) {
+      const num = Number(amount) || 0;
+      return num.toLocaleString('es-MX', {
+        style: 'currency',
+        currency: 'MXN',
+        minimumFractionDigits: num % 1 === 0 ? 0 : 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function isLightColor(hex) {
+      if (!hex || typeof hex !== 'string') return false;
+      const clean = hex.replace('#', '');
+      if (clean.length !== 6) return false;
+      const r = parseInt(clean.slice(0, 2), 16);
+      const g = parseInt(clean.slice(2, 4), 16);
+      const b = parseInt(clean.slice(4, 6), 16);
+      const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      return luminance > 0.65;
+    }
+
+    function generateId(prefix = 'id') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function escapeHTML(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
     // --------------------------------------------------------------------------
