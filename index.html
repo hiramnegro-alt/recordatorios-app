@@ -231,10 +231,12 @@
       mandadoSubTab: 'falta',     // 'falta' | 'inventario'
       mandadoLugarFilter: 'todos', // filtro por lugar de compra
       selectedMonth: getCurrentYearMonth(), // 'YYYY-MM' para compras mensuales
+      showMonthMovements: false, // ocultar movimientos del mes hasta pulsar el botón
       lastSavedAt: null,
       // Estado de acordeones desplegables en Inicio
       inicioOpen: {
         recibos: true,
+        resumenMes: true,
         tarjetas: true,
         tareas: true,
         mandado: false,
@@ -272,90 +274,56 @@
     // --------------------------------------------------------------------------
 
     /**
-     * Normaliza las cuentas de débito y efectivo para mantener compatibilidad con datos previos
-     */
-    function normalizeDebitoAndCash(existingDebito) {
-      const baseName = existingDebito?.nombre || 'Tarjeta de Débito';
-      const baseSaldo = Number(existingDebito?.saldo) || 0;
-      const baseColor = existingDebito?.color && existingDebito.color !== '#059669'
-        ? existingDebito.color
-        : '#2563eb';
-      const movimientos = Array.isArray(existingDebito?.movimientos) ? existingDebito.movimientos : [];
-      let cuentas = Array.isArray(existingDebito?.cuentas) ? existingDebito.cuentas : [];
-
-      if (cuentas.length === 0) {
-        cuentas = [
-          {
-            id: generateId('deb'),
-            tipo: 'debito',
-            nombre: baseName,
-            color: baseColor,
-            saldo: baseSaldo
-          },
-          {
-            id: generateId('csh'),
-            tipo: 'efectivo',
-            nombre: 'Efectivo',
-            color: '#0284c7',
-            saldo: 0
-          }
-        ];
-      }
-
-      const totalSaldo = cuentas.reduce((sum, acc) => sum + (Number(acc.saldo) || 0), 0);
-      const firstDebito = cuentas.find(a => a.tipo !== 'efectivo') || cuentas[0];
-
-      return {
-        nombre: firstDebito ? firstDebito.nombre : baseName,
-        color: firstDebito ? (firstDebito.color || '#2563eb') : '#2563eb',
-        saldo: Number(totalSaldo.toFixed(2)),
-        nota: existingDebito?.nota || '',
-        movimientos,
-        cuentas
-      };
-    }
-
-    /**
-     * Formatea el intervalo preestablecido de días de uso de una tarjeta
+     * Formatea el intervalo de días de uso (de qué día a qué día del mes) de una tarjeta
      */
     function formatUsageInterval(card) {
-      const mode = card?.usoModo || (card?.diasUso ? 'custom' : 'all');
-      if (mode === 'all') {
-        return 'Todos los días del mes';
+      const ini = Math.min(31, Math.max(1, parseInt(card?.usoDiaInicio, 10) || 1));
+      const fin = Math.min(31, Math.max(1, parseInt(card?.usoDiaFin, 10) || 31));
+      if (card?.usoDiaInicio === undefined && card?.usoDiaFin === undefined && card?.diasUso) {
+        return card.diasUso;
       }
-      if (mode === 'range') {
-        const ini = Math.min(31, Math.max(1, parseInt(card.usoDiaInicio, 10) || 1));
-        const fin = Math.min(31, Math.max(1, parseInt(card.usoDiaFin, 10) || 31));
-        return ini <= fin ? `Del día ${ini} al día ${fin}` : `Del día ${ini} al ${fin} (fin/inicio de mes)`;
-      }
-      if (mode === 'after_cut') {
-        const corte = Math.min(31, Math.max(1, parseInt(card.diaCorte, 10) || 1));
-        const nextD = corte >= 31 ? 1 : corte + 1;
-        return `Día ${nextD} al día 20 (tras corte)`;
-      }
-      return card?.diasUso || 'Todos los días del mes';
+      return ini <= fin ? `Del día ${ini} al día ${fin}` : `Del día ${ini} al ${fin} (fin/inicio de mes)`;
     }
 
     /**
-     * Indica si el día actual está dentro del intervalo de uso preestablecido de la tarjeta
+     * Indica si el día actual está dentro del rango de días de uso de la tarjeta
      */
     function isDayInCardUsageInterval(card, currentDay) {
-      const mode = card?.usoModo || 'all';
-      if (mode === 'all') return true;
-      if (mode === 'range') {
-        const ini = Math.min(31, Math.max(1, parseInt(card.usoDiaInicio, 10) || 1));
-        const fin = Math.min(31, Math.max(1, parseInt(card.usoDiaFin, 10) || 31));
-        if (ini <= fin) {
-          return currentDay >= ini && currentDay <= fin;
+      if (card?.usoDiaInicio === undefined && card?.usoDiaFin === undefined) return true;
+      const ini = Math.min(31, Math.max(1, parseInt(card.usoDiaInicio, 10) || 1));
+      const fin = Math.min(31, Math.max(1, parseInt(card.usoDiaFin, 10) || 31));
+      if (ini <= fin) {
+        return currentDay >= ini && currentDay <= fin;
+      }
+      return currentDay >= ini || currentDay <= fin;
+    }
+
+    /**
+     * Suma automáticamente las compras del mes y las deudas a meses activas al saldo deudor de la tarjeta
+     */
+    function syncCardsDebtFromActivity() {
+      const currentYM = getCurrentYearMonth();
+      state.data.tarjetas.forEach(card => {
+        const baseSaldo = Number(card.saldoBase ?? card.saldo) || 0;
+        const monthPurchases = state.data.comprasMensuales
+          .filter(c => c.mes === currentYM && (c.tarjetaId === card.id || c.tarjetaNombre === card.nombre))
+          .reduce((sum, c) => sum + (Number(c.monto) || 0), 0);
+
+        const msiDebt = state.data.deudasMeses
+          .filter(d => d.tarjetaId === card.id && !d.pagada && (parseInt(d.mesesPagados, 10) || 0) < (parseInt(d.mesesTotales, 10) || 1))
+          .reduce((sum, d) => {
+            const tot = Math.max(1, parseInt(d.mesesTotales, 10) || 1);
+            const pag = Math.min(tot, Math.max(0, parseInt(d.mesesPagados, 10) || 0));
+            const cuota = (Number(d.montoTotal) || 0) / tot;
+            return sum + Math.max(0, (Number(d.montoTotal) || 0) - (cuota * pag));
+          }, 0);
+
+        const computedSaldo = Number((baseSaldo + monthPurchases + msiDebt).toFixed(2));
+        card.saldo = computedSaldo;
+        if (card.limite !== null && card.limite !== undefined && card.limite !== '') {
+          card.creditoDisponible = Math.max(0, Number(((Number(card.limite) || 0) - computedSaldo).toFixed(2)));
         }
-        return currentDay >= ini || currentDay <= fin;
-      }
-      if (mode === 'after_cut') {
-        const corte = Math.min(31, Math.max(1, parseInt(card.diaCorte, 10) || 1));
-        const daysAfter = currentDay > corte ? currentDay - corte : 0;
-        return currentDay > corte && daysAfter <= 18;
-      }
-      return true;
+      });
     }
 
     /**
@@ -365,18 +333,123 @@
       if (!cardId || !deltaAvailable) return;
       const card = state.data.tarjetas.find(c => c.id === cardId);
       if (!card) return;
+      card.saldoBase = Math.max(0, Number(((Number(card.saldoBase ?? card.saldo) || 0) - deltaAvailable).toFixed(2)));
+      syncCardsDebtFromActivity();
+    }
 
-      const currentDisp = getCardAvailableCredit(card);
-      let nextDisp = Number((currentDisp + deltaAvailable).toFixed(2));
-      if (card.limite !== null && card.limite !== undefined && card.limite !== '') {
-        const lim = Number(card.limite) || 0;
-        nextDisp = Math.min(lim, Math.max(0, nextDisp));
-        card.saldo = Math.max(0, Number((lim - nextDisp).toFixed(2)));
-      } else {
-        nextDisp = Math.max(0, nextDisp);
-        card.saldo = Math.max(0, Number(((Number(card.saldo) || 0) - deltaAvailable).toFixed(2)));
+    /**
+     * Determina si un recibo aplica en un mes dado ('YYYY-MM'); recibos de luz son bimestrales
+     */
+    function doesReceiptApplyToMonth(recibo, ym) {
+      if (!recibo || recibo.excluidoMes) return false;
+      const monto = Number(recibo.monto) || 0;
+      if (monto <= 0) return false;
+      const arrival = parseISODateLocal(recibo.fechaLlegada);
+      if (!arrival || !ym || !ym.includes('-')) return true;
+      const [ty, tm] = ym.split('-').map(n => parseInt(n, 10));
+      if (isNaN(ty) || isNaN(tm)) return true;
+
+      const isLuz = /luz|cfe/i.test(recibo.nombre || '') || recibo.bimestral === true;
+      const targetIndex = ty * 12 + (tm - 1);
+      const arrivalIndex = arrival.getFullYear() * 12 + arrival.getMonth();
+
+      if (isLuz) {
+        return Math.abs(targetIndex - arrivalIndex) % 2 === 0;
       }
-      card.creditoDisponible = nextDisp;
+      return targetIndex >= arrivalIndex;
+    }
+
+    /**
+     * Calcula el desglose completo de egresos/gastos de un mes ('YYYY-MM'), comparativa con mes anterior y por semana
+     */
+    function getMonthlySpendingSummary(ym = getCurrentYearMonth(), today = getTodayDate()) {
+      const monthCompras = state.data.comprasMensuales.filter(c => c.mes === ym);
+      const comprasTarjeta = monthCompras.reduce((s, c) => s + (Number(c.monto) || 0), 0);
+
+      const msi = ym === getCurrentYearMonth() ? getCurrentMonthInstallmentsTotal() : 0;
+
+      const debitoMovs = Array.isArray(state.data.debito?.movimientos) ? state.data.debito.movimientos : [];
+      const monthDebitoCargos = debitoMovs.filter(m => m.tipo === 'cargo' && (m.fecha || '').startsWith(ym));
+      const comprasEfectivo = monthDebitoCargos
+        .filter(m => /efectivo/i.test(m.cuentaNombre || ''))
+        .reduce((s, m) => s + (Number(m.monto) || 0), 0);
+      const comprasDebito = monthDebitoCargos
+        .filter(m => !/efectivo/i.test(m.cuentaNombre || ''))
+        .reduce((s, m) => s + (Number(m.monto) || 0), 0);
+
+      const recibos = state.data.recibos
+        .filter(r => doesReceiptApplyToMonth(r, ym))
+        .reduce((s, r) => s + (Number(r.monto) || 0), 0);
+
+      const suscripciones = state.data.suscripciones
+        .reduce((s, sub) => s + (Number(sub.monto) || 0), 0);
+
+      const total = comprasTarjeta + msi + comprasEfectivo + comprasDebito + recibos + suscripciones;
+
+      // Mes anterior
+      const [yStr, mStr] = ym.split('-');
+      const prevDate = new Date(parseInt(yStr, 10), parseInt(mStr, 10) - 2, 1);
+      const prevYM = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+      const prevCompras = state.data.comprasMensuales
+        .filter(c => c.mes === prevYM)
+        .reduce((s, c) => s + (Number(c.monto) || 0), 0);
+      const prevRecibos = state.data.recibos
+        .filter(r => doesReceiptApplyToMonth(r, prevYM))
+        .reduce((s, r) => s + (Number(r.monto) || 0), 0);
+      const prevSuscripciones = state.data.suscripciones.reduce((s, sub) => s + (Number(sub.monto) || 0), 0);
+      const prevDebitoCargos = debitoMovs
+        .filter(m => m.tipo === 'cargo' && (m.fecha || '').startsWith(prevYM))
+        .reduce((s, m) => s + (Number(m.monto) || 0), 0);
+      const prevTotal = prevCompras + prevRecibos + prevSuscripciones + prevDebitoCargos;
+
+      // Desglose por semana del mes (S1: 1-7, S2: 8-14, S3: 15-21, S4: 22-31)
+      const semanas = [
+        { label: 'Sem 1 (1-7)', total: 0 },
+        { label: 'Sem 2 (8-14)', total: 0 },
+        { label: 'Sem 3 (15-21)', total: 0 },
+        { label: 'Sem 4 (22-fin)', total: 0 }
+      ];
+
+      const addToWeek = (isoDate, amount) => {
+        const d = parseISODateLocal(isoDate);
+        if (!d) return;
+        const day = d.getDate();
+        const idx = day <= 7 ? 0 : day <= 14 ? 1 : day <= 21 ? 2 : 3;
+        semanas[idx].total += Number(amount) || 0;
+      };
+
+      monthCompras.forEach(c => addToWeek(c.fecha || `${ym}-05`, c.monto));
+      monthDebitoCargos.forEach(m => addToWeek(m.fecha, m.monto));
+      state.data.recibos
+        .filter(r => doesReceiptApplyToMonth(r, ym))
+        .forEach(r => addToWeek(r.fechaLlegada || `${ym}-01`, r.monto));
+      state.data.suscripciones.forEach(sub => addToWeek(sub.fechaCobro || `${ym}-01`, sub.monto));
+
+      const currentDay = today.getDate();
+      const currentWeekIdx = ym === getCurrentYearMonth()
+        ? (currentDay <= 7 ? 0 : currentDay <= 14 ? 1 : currentDay <= 21 ? 2 : 3)
+        : 3;
+      const currentWeekTotal = semanas[currentWeekIdx]?.total || 0;
+      const lastWeekTotal = currentWeekIdx > 0 ? (semanas[currentWeekIdx - 1]?.total || 0) : 0;
+
+      return {
+        ym,
+        prevYM,
+        comprasTarjeta,
+        msi,
+        comprasEfectivo,
+        comprasDebito,
+        recibos,
+        suscripciones,
+        total,
+        prevTotal,
+        diffPrevMonth: total - prevTotal,
+        semanas,
+        currentWeekIdx,
+        currentWeekTotal,
+        lastWeekTotal,
+        diffLastWeek: currentWeekTotal - lastWeekTotal
+      };
     }
 
     /**
@@ -806,92 +879,37 @@
     }
 
     /**
-     * Calcula qué tarjeta conviene usar hoy según el día del mes, días de uso configurados,
-     * fechas de corte e incluye siempre la tarjeta de débito si tiene saldo disponible.
+     * Normaliza la estructura de cuentas de débito y efectivo junto con sus movimientos.
      */
-    function getCardRecommendationForToday(today = getTodayDate()) {
-      const tarjetas = state.data.tarjetas;
-      const debitoSaldo = Number(state.data.debito?.saldo) || 0;
-      const hasDebitoSaldo = debitoSaldo > 0;
+    function normalizeDebitoAndCash(rawDebito) {
+      const base = rawDebito && typeof rawDebito === 'object' ? rawDebito : {};
+      const movimientos = Array.isArray(base.movimientos) ? base.movimientos : [];
+      let cuentas = Array.isArray(base.cuentas) && base.cuentas.length > 0
+        ? base.cuentas.map(acc => ({
+            id: acc.id || generateId(acc.tipo === 'efectivo' ? 'csh' : 'deb'),
+            tipo: acc.tipo === 'efectivo' ? 'efectivo' : 'debito',
+            nombre: acc.nombre || (acc.tipo === 'efectivo' ? 'Efectivo' : 'Tarjeta de Débito'),
+            color: acc.color || (acc.tipo === 'efectivo' ? '#0284c7' : '#2563eb'),
+            saldo: Math.max(0, Number(acc.saldo) || 0)
+          }))
+        : [
+            {
+              id: generateId('deb'),
+              tipo: 'debito',
+              nombre: base.nombre || 'Tarjeta de Débito',
+              color: '#2563eb',
+              saldo: Math.max(0, Number(base.saldo) || 0)
+            }
+          ];
 
-      const evaluated = tarjetas.map(card => {
-        const corte = Math.min(31, Math.max(1, parseInt(card.diaCorte, 10) || 1));
-        const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
-        const effectiveCorte = Math.min(corte, daysInMonth);
-        const currentDay = today.getDate();
-
-        let daysSinceCut = 0;
-        let daysUntilCut = 0;
-        let statusType = 'neutral';
-        let reason = '';
-        let score = 0;
-
-        if (currentDay === effectiveCorte) {
-          statusType = 'hoy_corte';
-          daysSinceCut = 0;
-          daysUntilCut = 0;
-          reason = `Hoy es día de corte (${effectiveCorte}). Si esperas a mañana o usas después del corte, ganas un ciclo completo.`;
-          score = 20;
-        } else if (currentDay > effectiveCorte) {
-          daysSinceCut = currentDay - effectiveCorte;
-          const nextMonthDays = new Date(today.getFullYear(), today.getMonth() + 2, 0).getDate();
-          const nextCorte = Math.min(corte, nextMonthDays);
-          daysUntilCut = (daysInMonth - currentDay) + nextCorte;
-
-          if (daysSinceCut <= 7) {
-            statusType = 'ideal';
-            reason = `Recién cortó hace ${daysSinceCut} ${daysSinceCut === 1 ? 'día' : 'días'} (día ${effectiveCorte}). Máximo plazo para pagar.`;
-            score = 100 - daysSinceCut;
-          } else {
-            statusType = 'ok';
-            reason = `Ya pasó el corte del día ${effectiveCorte}. Faltan ~${daysUntilCut} días para el próximo corte.`;
-            score = 70 - Math.min(30, daysSinceCut);
-          }
-        } else {
-          daysUntilCut = effectiveCorte - currentDay;
-          const prevMonthDays = new Date(today.getFullYear(), today.getMonth(), 0).getDate();
-          const prevCorte = Math.min(corte, prevMonthDays);
-          daysSinceCut = (prevMonthDays - prevCorte) + currentDay;
-
-          if (daysUntilCut <= 3) {
-            statusType = 'cerca_corte';
-            reason = `¡Atención! Tu corte es en ${daysUntilCut} ${daysUntilCut === 1 ? 'día' : 'días'} (día ${effectiveCorte}). Las compras de hoy entrarán pronto a pago.`;
-            score = 10 + daysUntilCut;
-          } else {
-            statusType = 'ok';
-            reason = `Faltan ${daysUntilCut} días para el corte del día ${effectiveCorte}.`;
-            score = 55 + Math.min(20, daysUntilCut);
-          }
-        }
-
-        if (card.diasUso) {
-          reason += ` · Uso sugerido: ${card.diasUso}`;
-        }
-        if (card.fechaLimitePago) {
-          reason += ` · Límite pago: ${card.fechaLimitePago}`;
-        }
-
-        return {
-          card,
-          corte: effectiveCorte,
-          daysSinceCut,
-          daysUntilCut,
-          statusType,
-          reason,
-          score
-        };
-      });
-
-      evaluated.sort((a, b) => b.score - a.score);
-      const best = evaluated[0] || null;
-
+      const totalSaldo = Number(cuentas.reduce((sum, a) => sum + (Number(a.saldo) || 0), 0).toFixed(2));
       return {
-        bestCard: best,
-        items: evaluated,
-        hasDebitoSaldo,
-        debitoSaldo,
-        debitoNombre: state.data.debito?.nombre || 'Tarjeta de Débito',
-        debitoColor: state.data.debito?.color || '#059669'
+        nombre: base.nombre || (cuentas[0]?.nombre || 'Tarjeta de Débito'),
+        color: '#2563eb',
+        saldo: totalSaldo,
+        nota: base.nota || '',
+        cuentas,
+        movimientos
       };
     }
 
@@ -1000,6 +1018,7 @@
     // --------------------------------------------------------------------------
 
     function renderInicioTab(today) {
+      syncCardsDebtFromActivity();
       const activeReceipts = state.data.recibos
         .map(r => ({ recibo: r, evalInfo: evaluateReceipt(r, today) }))
         .filter(item => item.evalInfo.isAlert);
@@ -1009,6 +1028,7 @@
       const pendingMandado = state.data.mandado.filter(m => !m.comprado);
       const activeMSI = state.data.deudasMeses.filter(d => !d.pagada && d.mesesPagados < d.mesesTotales);
       const currentMonthInstallments = getCurrentMonthInstallmentsTotal();
+      const spendSummary = getMonthlySpendingSummary(getCurrentYearMonth(), today);
 
       const totalDeudasRestantes = activeMSI.reduce((acc, d) => {
         const tot = Math.max(1, parseInt(d.mesesTotales, 10) || 1);
@@ -1027,6 +1047,8 @@
       const recibosCollapsedSummary = activeReceipts.length > 0
         ? `${activeReceipts.length} ${activeReceipts.length === 1 ? 'recibo por pagar hoy' : 'recibos por pagar hoy'}`
         : 'Sin recibos pendientes hoy';
+
+      const resumenMesCollapsedSummary = `Gastado mes: ${formatMoney(spendSummary.total)} · vs mes ant.: ${spendSummary.diffPrevMonth <= 0 ? '' : '+'}${formatMoney(spendSummary.diffPrevMonth)}`;
 
       const tarjetaCollapsedSummary = cardRec.bestCard
         ? `Sugerida: ${cardRec.bestCard.card.nombre} (Corte día ${cardRec.bestCard.corte})${cardRec.hasDebitoSaldo ? ` · Débito: ${formatMoney(cardRec.debitoSaldo)}` : ''}`
@@ -2123,20 +2145,22 @@
                 <span class="text-xs font-bold text-slate-800">¿Está domiciliado?</span>
                 <input id="recibo-domiciliado" type="hidden" value="false" />
                 <button
-                  type="button"
                   id="recibo-dom-btn"
+                  type="button"
                   onclick="toggleReciboDomForm()"
                   class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700 transition">
                   No domiciliado
                 </button>
               </div>
               <div id="recibo-dom-card-wrap" class="hidden">
-                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tarjeta domiciliada</label>
+                <label for="recibo-tarjeta-dom" class="block text-[11px] font-semibold text-slate-600 mb-1">Tarjeta domiciliada</label>
                 <select
                   id="recibo-tarjeta-dom"
-                  class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm text-slate-800">
-                  <option value="">Selecciona tarjeta...</option>
-                  ${cardOptions.map(opt => `<option value="${escapeHTML(opt)}">${escapeHTML(opt)}</option>`).join('')}
+                  class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-semibold text-slate-800">
+                  ${cardOptions.length > 0
+                    ? cardOptions.map(opt => `<option value="${escapeHTML(opt)}">${escapeHTML(opt)}</option>`).join('')
+                    : `<option value="">Sin tarjetas registradas</option>`
+                  }
                 </select>
               </div>
             </div>
@@ -2512,6 +2536,7 @@
     // --------------------------------------------------------------------------
 
     function renderTarjetasTab() {
+      syncCardsDebtFromActivity();
       const today = getTodayDate();
       const rec = getCardRecommendationForToday(today);
       const tarjetas = state.data.tarjetas;
@@ -2519,13 +2544,18 @@
       state.data.debito = debito;
       const deudas = state.data.deudasMeses;
 
-      // Compras del mes seleccionado + mensualidades del mes actual sumadas automáticamente
+      // Compras del mes seleccionado + mensualidades del mes actual + recibos no movibles
       const monthCompras = state.data.comprasMensuales.filter(c => c.mes === state.selectedMonth);
       const purchasesSum = monthCompras.reduce((acc, c) => acc + (Number(c.monto) || 0), 0);
       const installmentsCurrentMonth = state.selectedMonth === getCurrentYearMonth()
         ? getCurrentMonthInstallmentsTotal()
         : 0;
-      const monthTotal = purchasesSum + installmentsCurrentMonth;
+      const receiptsMonthSum = state.data.recibos
+        .filter(r => doesReceiptApplyToMonth(r, state.selectedMonth))
+        .reduce((acc, r) => acc + (Number(r.monto) || 0), 0);
+      const monthTotal = purchasesSum + installmentsCurrentMonth + receiptsMonthSum;
+
+      const spendComp = getMonthlySpendingSummary(state.selectedMonth, today);
 
       // Agrupar compras del mes por tarjeta
       const byCardMap = {};
@@ -2541,15 +2571,40 @@
       `;
 
       return `
-        <!-- Menú Desplegable A: Tarjetas de Crédito (corte, límite de pago, intervalo de uso, saldo y disponible) -->
+        <!-- Suma visible de lo gastado/egresado por mes + comparación mes pasado y semana pasada -->
+        <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-slate-900">Egresos del mes (${escapeHTML(formatYearMonthES(state.selectedMonth))})</h2>
+              <p class="text-xs text-slate-500">Comparativa vs mes pasado y semana pasada</p>
+            </div>
+            <span class="text-lg sm:text-xl font-extrabold text-slate-900">${formatMoney(spendComp.total)}</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
+              <span class="text-slate-600 font-medium">vs Mes pasado (${formatMoney(spendComp.prevTotal)})</span>
+              <strong class="${spendComp.diffPrevMonth > 0 ? 'text-rose-600' : 'text-emerald-700'}">
+                ${spendComp.diffPrevMonth > 0 ? '+' : ''}${formatMoney(spendComp.diffPrevMonth)}
+              </strong>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
+              <span class="text-slate-600 font-medium">Sem. actual (${formatMoney(spendComp.currentWeekTotal)}) vs anterior (${formatMoney(spendComp.lastWeekTotal)})</span>
+              <strong class="${spendComp.diffLastWeek > 0 ? 'text-rose-600' : 'text-emerald-700'}">
+                ${spendComp.diffLastWeek > 0 ? '+' : ''}${formatMoney(spendComp.diffLastWeek)}
+              </strong>
+            </div>
+          </div>
+        </section>
+
+        <!-- Menú Desplegable A: Tarjetas de Crédito (corte, límite de pago, días de uso, saldo y disponible) -->
         <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70">
           <div class="flex items-center justify-between gap-2">
             <button type="button" onclick="toggleTarjetasSection('credito')" class="flex items-center gap-2 text-left flex-1 min-w-0">
               <div class="min-w-0">
-                <h2 class="text-sm sm:text-base font-bold text-slate-900 truncate">Mis tarjetas de crédito</h2>
+                <h2 class="text-sm sm:text-base font-bold text-slate-900 truncate">Tarjetas de crédito</h2>
                 ${!state.tarjetasOpen.credito
-                  ? `<p class="text-xs font-medium text-slate-600 truncate mt-0.5">${tarjetas.length} ${tarjetas.length === 1 ? 'tarjeta' : 'tarjetas'} · Cortes y saldo disponible</p>`
-                  : `<p class="text-xs text-slate-500">Corte, límite de pago, intervalo de uso, saldo y disponible</p>`
+                  ? `<p class="text-xs font-medium text-slate-600 truncate mt-0.5">${tarjetas.length} ${tarjetas.length === 1 ? 'tarjeta registrada' : 'tarjetas registradas'}</p>`
+                  : `<p class="text-xs text-slate-500">Corte, fecha límite de pago, días de uso y saldo</p>`
                 }
               </div>
               ${secChevron(state.tarjetasOpen.credito)}
@@ -2557,16 +2612,16 @@
             <button
               type="button"
               onclick="openCardModal()"
-              class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-bold shadow-sm transition shrink-0">
-              + Nueva tarjeta
+              class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-bold transition shrink-0">
+              + Tarjeta
             </button>
           </div>
 
           ${state.tarjetasOpen.credito ? `
-            <div class="mt-3">
+            <div class="mt-3 space-y-3">
               ${tarjetas.length === 0 ? `
                 <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 text-center">
-                  <p class="text-xs sm:text-sm text-slate-600">Agrega tus tarjetas para ver sus colores, días de corte y disponible.</p>
+                  <p class="text-xs sm:text-sm text-slate-500">No tienes tarjetas de crédito registradas aún.</p>
                 </div>
               ` : `
                 <div class="space-y-3">
@@ -2795,14 +2850,29 @@
                 <div>
                   <span class="text-[11px] text-slate-300 block">Deuda / saldo total en ${escapeHTML(formatYearMonthES(state.selectedMonth))}</span>
                   <span class="text-xl font-extrabold">${formatMoney(monthTotal)}</span>
-                  ${installmentsCurrentMonth > 0
-                    ? `<span class="text-[11px] text-indigo-300 block mt-0.5">Incluye ${formatMoney(installmentsCurrentMonth)} de compras a meses</span>`
-                    : ''
-                  }
+                  <span class="text-[11px] text-indigo-300 block mt-0.5">
+                    Compras: ${formatMoney(purchasesSum)} · MSI: ${formatMoney(installmentsCurrentMonth)} · Recibos: ${formatMoney(receiptsMonthSum)}
+                  </span>
                 </div>
                 <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-white/15">
                   ${monthCompras.length} ${monthCompras.length === 1 ? 'compra' : 'compras'}
                 </span>
+              </div>
+
+              <!-- Summary del mes incluyendo compras + MSI + recibos -->
+              <div class="grid grid-cols-3 gap-2 text-xs">
+                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                  <span class="text-[10px] text-slate-500 block">Compras mes</span>
+                  <strong class="font-bold text-slate-900">${formatMoney(purchasesSum)}</strong>
+                </div>
+                <div class="p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200/70">
+                  <span class="text-[10px] text-indigo-700 block">Compras a MSI</span>
+                  <strong class="font-bold text-indigo-900">${formatMoney(installmentsCurrentMonth)}</strong>
+                </div>
+                <div class="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/70">
+                  <span class="text-[10px] text-amber-800 block">Recibos mes</span>
+                  <strong class="font-bold text-amber-950">${formatMoney(receiptsMonthSum)}</strong>
+                </div>
               </div>
 
               ${Object.keys(byCardMap).length > 0 ? `
@@ -2851,25 +2921,35 @@
               </form>
 
               ${monthCompras.length > 0 ? `
-                <div class="divide-y divide-slate-100 border-t border-slate-100 pt-2">
-                  ${monthCompras.map(c => `
-                    <div class="py-2 flex items-center justify-between gap-2">
-                      <div class="min-w-0">
-                        <p class="text-xs sm:text-sm font-semibold text-slate-800 truncate">
-                          ${escapeHTML(c.concepto || 'Compra del mes')}
-                        </p>
-                        <p class="text-[11px] text-slate-500">${escapeHTML(c.tarjetaNombre || 'General')}</p>
-                      </div>
-                      <div class="flex items-center gap-2 shrink-0">
-                        <span class="text-xs sm:text-sm font-bold text-slate-900">${formatMoney(c.monto)}</span>
-                        <button type="button" onclick="deleteMonthlyPurchase('${c.id}')" class="text-slate-400 hover:text-rose-600 p-1">
-                          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                          </svg>
-                        </button>
-                      </div>
+                <div class="border-t border-slate-100 pt-2">
+                  <button
+                    type="button"
+                    onclick="toggleShowMonthMovements()"
+                    class="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">
+                    ${state.showMonthMovements ? 'Ocultar movimientos del mes' : `Ver todos los movimientos del mes (${monthCompras.length})`}
+                  </button>
+                  ${state.showMonthMovements ? `
+                    <div class="divide-y divide-slate-100 mt-2">
+                      ${monthCompras.map(c => `
+                        <div class="py-2 flex items-center justify-between gap-2">
+                          <div class="min-w-0">
+                            <p class="text-xs sm:text-sm font-semibold text-slate-800 truncate">
+                              ${escapeHTML(c.concepto || 'Compra del mes')}
+                            </p>
+                            <p class="text-[11px] text-slate-500">${escapeHTML(c.tarjetaNombre || 'General')}</p>
+                          </div>
+                          <div class="flex items-center gap-2 shrink-0">
+                            <span class="text-xs sm:text-sm font-bold text-slate-900">${formatMoney(c.monto)}</span>
+                            <button type="button" onclick="deleteMonthlyPurchase('${c.id}')" class="text-slate-400 hover:text-rose-600 p-1">
+                              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                              </svg>
+                            </button>
+                          </div>
+                        </div>
+                      `).join('')}
                     </div>
-                  `).join('')}
+                  ` : ''}
                 </div>
               ` : ''}
             </div>
@@ -2972,14 +3052,18 @@
       render();
     }
 
-    // Modal para crear o editar una tarjeta con color, fecha límite pago, intervalo preestablecido de uso, saldo y disponible
+    function toggleShowMonthMovements() {
+      state.showMonthMovements = !state.showMonthMovements;
+      render();
+    }
+
+    // Modal para crear o editar una tarjeta con color, fecha límite pago, rango de días de uso, saldo y disponible
     function openCardModal(cardId = null) {
       const existing = cardId ? state.data.tarjetas.find(c => c.id === cardId) : null;
       const currentColor = existing?.color || '#4f46e5';
       const currentDisp = existing ? getCardAvailableCredit(existing) : '';
-      const usoModo = existing?.usoModo || 'all';
       const usoIni = existing?.usoDiaInicio || 1;
-      const usoFin = existing?.usoDiaFin || 15;
+      const usoFin = existing?.usoDiaFin || 31;
 
       openModal(`
         <div class="p-5 border-b border-slate-100 flex items-center justify-between">
@@ -3027,19 +3111,10 @@
 
           <!-- Intervalo preestablecido de uso por día del mes -->
           <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
-            <label class="block text-xs font-bold text-slate-700">Intervalo recomendado de uso (días del mes)</label>
-            <select
-              id="modal-card-uso-modo"
-              onchange="toggleUsageRangeInputs()"
-              class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-semibold text-slate-800">
-              <option value="all" ${usoModo === 'all' ? 'selected' : ''}>Todos los días del mes</option>
-              <option value="range" ${usoModo === 'range' ? 'selected' : ''}>Rango de días del mes (inicio a fin)</option>
-              <option value="after_cut" ${usoModo === 'after_cut' ? 'selected' : ''}>Días posteriores al corte</option>
-            </select>
-
-            <div id="modal-card-range-wrap" class="grid grid-cols-2 gap-2 pt-1 ${usoModo === 'range' ? '' : 'hidden'}">
+            <label class="block text-xs font-bold text-slate-700">Días de uso (de qué día a qué día se utilizará)</label>
+            <div class="grid grid-cols-2 gap-2">
               <div>
-                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Día inicio (1–31)</label>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Del día (1–31)</label>
                 <input
                   id="modal-card-uso-ini"
                   type="number"
@@ -3050,7 +3125,7 @@
                 />
               </div>
               <div>
-                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Día fin (1–31)</label>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Al día (1–31)</label>
                 <input
                   id="modal-card-uso-fin"
                   type="number"
@@ -3190,9 +3265,9 @@
       const nombre = document.getElementById('modal-card-nombre').value.trim();
       const diaCorte = Math.min(31, Math.max(1, parseInt(document.getElementById('modal-card-corte').value, 10) || 1));
       const fechaLimitePago = document.getElementById('modal-card-limite-pago').value.trim();
-      const usoModo = document.getElementById('modal-card-uso-modo')?.value || 'all';
       const usoDiaInicio = Math.min(31, Math.max(1, parseInt(document.getElementById('modal-card-uso-ini')?.value, 10) || 1));
       const usoDiaFin = Math.min(31, Math.max(1, parseInt(document.getElementById('modal-card-uso-fin')?.value, 10) || 31));
+      const usoModo = 'range';
       const limiteVal = document.getElementById('modal-card-limite').value;
       const saldoVal = document.getElementById('modal-card-saldo').value;
       const dispVal = document.getElementById('modal-card-disponible').value;
@@ -3216,6 +3291,7 @@
         usoDiaFin,
         diasUso: formatUsageInterval({ usoModo, usoDiaInicio, usoDiaFin, diaCorte }),
         limite: limiteNum,
+        saldoBase: saldoNum,
         saldo: saldoNum,
         creditoDisponible: dispNum,
         color,
@@ -3236,6 +3312,7 @@
         showToast('Tarjeta agregada', 'success');
       }
 
+      syncCardsDebtFromActivity();
       saveState();
       closeModal();
       render();
@@ -3402,6 +3479,7 @@
       state.data.comprasMensuales.unshift({
         id: generateId('cmp'),
         mes: state.selectedMonth || getCurrentYearMonth(),
+        fecha: toISODateLocal(getTodayDate()),
         tarjetaNombre,
         concepto,
         monto
@@ -3412,6 +3490,7 @@
         adjustCardAvailableCredit(linkedCard.id, -monto);
       }
 
+      syncCardsDebtFromActivity();
       saveState();
       render();
       showToast('Compra agregada al saldo del mes y disponible actualizado', 'success');
