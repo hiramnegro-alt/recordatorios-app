@@ -1,1188 +1,2566 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+  <!-- Configuración de viewport y experiencia tipo app móvil para iPhone (Chrome / Safari) -->
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0f172a" />
-  <title>Recordatorios, Recibos y Tarjetas (MSI 12m)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Hogar & Tarjetas" />
+  <meta name="theme-color" content="#f8fafc" />
+  <title>Hogar & Tarjetas — Recordatorios y Control</title>
+
+  <!-- Tipografía Inter y Tailwind CSS -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <script>
+    // Configuración de Tailwind con fuente Inter y ajustes para uso táctil en móvil
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          boxShadow: {
+            'soft': '0 4px 20px -2px rgba(15, 23, 42, 0.05), 0 2px 6px -1px rgba(15, 23, 42, 0.03)',
+            'card': '0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 4px 10px -2px rgba(15, 23, 42, 0.04)',
+          }
+        }
+      }
+    };
+  </script>
+
   <style>
+    /* Estilos complementarios para safe-area en iPhone, desplazamiento suave y prevención de rebote horizontal */
     :root {
-      --bg: #0f172a;
-      --surface: #1e293b;
-      --surface-2: #273549;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --accent-2: #22c55e;
-      --warn: #f59e0b;
-      --danger: #ef4444;
-      --border: rgba(148, 163, 184, 0.18);
-      --radius: 14px;
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
     }
 
-    * { box-sizing: border-box; }
-
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.45;
-      padding-bottom: 48px;
+    html, body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
     }
 
-    header {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: rgba(15, 23, 42, 0.92);
-      backdrop-filter: blur(10px);
-      border-bottom: 1px solid var(--border);
-      padding: 14px 16px 10px;
+    .safe-top {
+      padding-top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
     }
 
-    .header-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
+    .safe-bottom-nav {
+      padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem);
     }
 
-    h1 {
-      margin: 0;
-      font-size: 1.15rem;
-      font-weight: 700;
+    .main-scroll-pad {
+      padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6.5rem);
     }
 
-    .date-badge {
-      font-size: 0.82rem;
-      color: var(--accent);
-      background: rgba(56, 189, 248, 0.12);
-      padding: 4px 10px;
-      border-radius: 999px;
-      border: 1px solid rgba(56, 189, 248, 0.3);
+    /* Ocultar barra de desplazamiento en carruseles horizontales pequeños pero permitir scroll */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
     }
-
-    nav.tabs {
-      display: flex;
-      gap: 6px;
-      margin-top: 10px;
-      overflow-x: auto;
-      padding-bottom: 2px;
+    .no-scrollbar {
+      -ms-overflow-style: none;
       scrollbar-width: none;
     }
 
-    nav.tabs::-webkit-scrollbar { display: none; }
-
-    .tab-btn {
-      flex: 0 0 auto;
-      background: var(--surface);
-      color: var(--muted);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 0.86rem;
-      font-weight: 600;
-      cursor: pointer;
+    /* Animación sutil para modales y notificaciones tipo toast */
+    @keyframes fadeInScale {
+      from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.98);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
     }
 
-    .tab-btn.active {
-      background: var(--accent);
-      color: #062033;
-      border-color: var(--accent);
+    .animate-modal {
+      animation: fadeInScale 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
-
-    main {
-      max-width: 900px;
-      margin: 0 auto;
-      padding: 16px;
-    }
-
-    .panel { display: none; }
-    .panel.active { display: block; }
-
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px;
-      margin-bottom: 14px;
-    }
-
-    .card h2, .card h3 {
-      margin: 0 0 10px;
-      font-size: 1rem;
-    }
-
-    .grid-2, .grid-3 {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
-      gap: 10px;
-    }
-
-    label {
-      display: block;
-      font-size: 0.8rem;
-      color: var(--muted);
-      margin-bottom: 4px;
-    }
-
-    input, select, textarea {
-      width: 100%;
-      background: var(--surface-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 0.92rem;
-    }
-
-    textarea {
-      min-height: 110px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.8rem;
-    }
-
-    .btn-row {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-top: 12px;
-    }
-
-    button {
-      border: none;
-      border-radius: 10px;
-      padding: 10px 14px;
-      font-size: 0.88rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .btn-primary {
-      background: var(--accent);
-      color: #062033;
-    }
-
-    .btn-secondary {
-      background: var(--surface-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
-
-    .btn-danger {
-      background: rgba(239, 68, 68, 0.16);
-      color: #fca5a5;
-      border: 1px solid rgba(239, 68, 68, 0.35);
-    }
-
-    .btn-sm {
-      padding: 6px 10px;
-      font-size: 0.78rem;
-    }
-
-    .item {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 12px;
-      padding: 12px;
-      border-radius: 12px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      margin-bottom: 10px;
-    }
-
-    .item.done { opacity: 0.62; }
-    .item-title { font-weight: 700; font-size: 0.95rem; }
-    .item-sub { font-size: 0.82rem; color: var(--muted); margin-top: 3px; }
-    .item-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-
-    .kpi {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px 12px;
-    }
-
-    .kpi-label { font-size: 0.75rem; color: var(--muted); }
-    .kpi-val { font-size: 1.05rem; font-weight: 700; margin-top: 2px; color: var(--accent); }
-
-    .pill {
-      display: inline-block;
-      font-size: 0.74rem;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 999px;
-      margin-top: 6px;
-    }
-
-    .pill-ok { background: rgba(34, 197, 94, 0.18); color: #86efac; }
-    .pill-warn { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
-    .pill-danger { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
-    .pill-info { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; }
-
-    .day-bar {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
-
-    .day-bar input[type="date"] {
-      width: auto;
-      min-width: 170px;
-    }
-
-    .table-wrap {
-      overflow-x: auto;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.84rem;
-      min-width: 520px;
-    }
-
-    th, td {
-      padding: 9px 10px;
-      text-align: left;
-      border-bottom: 1px solid var(--border);
-    }
-
-    th {
-      background: var(--surface-2);
-      color: var(--muted);
-      font-weight: 700;
-      font-size: 0.78rem;
-    }
-
-    tr:last-child td { border-bottom: none; }
-
-    .toast {
-      position: fixed;
-      bottom: 18px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: #0284c7;
-      color: #fff;
-      padding: 10px 16px;
-      border-radius: 999px;
-      font-size: 0.85rem;
-      font-weight: 600;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s ease;
-      z-index: 50;
-    }
-
-    .toast.show { opacity: 1; }
   </style>
 </head>
-<body>
-  <header>
-    <div class="header-top">
-      <h1>Recordatorios, Recibos y Tarjetas</h1>
-      <div class="date-badge" id="todayBadge"></div>
-    </div>
-    <nav class="tabs" role="tablist">
-      <button class="tab-btn active" data-tab="dia">Por día</button>
-      <button class="tab-btn" data-tab="casa">Casa</button>
-      <button class="tab-btn" data-tab="pagos">Recibos y deudas</button>
-      <button class="tab-btn" data-tab="tarjetas">Tarjetas y MSI</button>
-      <button class="tab-btn" data-tab="respaldo">Respaldo</button>
+<body class="bg-slate-50 text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- Contenedor principal centrado y fluido para móvil, tablet y escritorio -->
+  <div id="app" class="min-h-screen w-full max-w-2xl mx-auto flex flex-col relative">
+
+    <!-- Encabezado superior fijo con fecha actual y acceso a Respaldo/Ajustes -->
+    <header class="sticky top-0 z-30 bg-slate-50/90 backdrop-blur-md border-b border-slate-200/70 safe-top px-4 pb-3">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex h-7 w-7 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </span>
+            <h1 id="header-title" class="text-lg font-bold tracking-tight text-slate-900 truncate">
+              Hoy y Recordatorios
+            </h1>
+          </div>
+          <p id="header-date" class="text-xs font-medium text-slate-500 mt-0.5 truncate"></p>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <!-- Indicador discreto de guardado automático -->
+          <span id="save-badge" class="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-1 rounded-full">
+            <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+            Guardado
+          </span>
+
+          <!-- Botón de Respaldo / Ajustes -->
+          <button
+            type="button"
+            onclick="openBackupModal()"
+            aria-label="Respaldo y Ajustes"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold shadow-soft hover:bg-slate-50 active:scale-95 transition">
+            <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10.343 3.94c.09-.542.56-.94 1.11-.94h1.093c.55 0 1.02.398 1.11.94l.149.894c.07.424.384.764.78.93.398.164.855.142 1.205-.108l.737-.527a1.125 1.125 0 011.45.12l.773.774c.39.389.44 1.002.12 1.45l-.527.737c-.25.35-.272.806-.107 1.204.165.397.505.71.93.78l.893.15c.543.09.94.56.94 1.109v1.094c0 .55-.397 1.02-.94 1.11l-.893.149c-.425.07-.765.383-.93.78-.165.398-.143.854.107 1.204l.527.738c.32.447.269 1.06-.12 1.45l-.774.773a1.125 1.125 0 01-1.449.12l-.738-.527c-.35-.25-.806-.272-1.203-.107-.397.165-.71.505-.781.929l-.149.894c-.09.542-.56.94-1.11.94h-1.094c-.55 0-1.019-.398-1.11-.94l-.148-.894c-.071-.424-.384-.764-.781-.93-.398-.164-.854-.142-1.204.108l-.738.527c-.447.32-1.06.269-1.45-.12l-.773-.774a1.125 1.125 0 01-.12-1.45l.527-.737c.25-.35.273-.806.108-1.204-.165-.397-.505-.71-.93-.78l-.894-.15c-.542-.09-.94-.56-.94-1.109v-1.094c0-.55.398-1.02.94-1.11l.894-.149c.424-.07.765-.383.93-.78.165-.398.143-.854-.108-1.204l-.526-.738a1.125 1.125 0 01.12-1.45l.773-.773a1.125 1.125 0 011.45-.12l.737.527c.35.25.807.272 1.204.107.397-.165.71-.505.78-.929l.15-.894z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            <span>Respaldo</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Área de contenido dinámico según la pestaña activa -->
+    <main id="main-content" class="flex-1 px-4 pt-4 main-scroll-pad space-y-5"></main>
+
+    <!-- Barra de navegación inferior fija estilo aplicación nativa iOS -->
+    <nav aria-label="Navegación principal" class="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-lg border-t border-slate-200/80 safe-bottom-nav">
+      <div class="max-w-2xl mx-auto grid grid-cols-5 px-1 pt-1.5">
+        <button type="button" data-tab="inicio" onclick="switchTab('inicio')" class="nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-slate-500 transition active:scale-95">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
+          </svg>
+          <span class="text-[11px] font-semibold leading-tight">Inicio</span>
+        </button>
+
+        <button type="button" data-tab="tareas" onclick="switchTab('tareas')" class="nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-slate-500 transition active:scale-95 relative">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span class="text-[11px] font-semibold leading-tight">Tareas</span>
+          <span id="badge-tareas" class="hidden absolute top-1 right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-indigo-600 text-white text-[10px] font-bold flex items-center justify-center"></span>
+        </button>
+
+        <button type="button" data-tab="mandado" onclick="switchTab('mandado')" class="nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-slate-500 transition active:scale-95 relative">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 00-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 00-16.536-1.84M7.5 14.25L5.106 5.272M6 20.25a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm12.75 0a.75.75 0 11-1.5 0 .75.75 0 011.5 0z" />
+          </svg>
+          <span class="text-[11px] font-semibold leading-tight">Mandado</span>
+          <span id="badge-mandado" class="hidden absolute top-1 right-2 min-w-[16px] h-4 px-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold flex items-center justify-center"></span>
+        </button>
+
+        <button type="button" data-tab="recibos" onclick="switchTab('recibos')" class="nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-slate-500 transition active:scale-95 relative">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+          </svg>
+          <span class="text-[11px] font-semibold leading-tight">Recibos</span>
+          <span id="badge-recibos" class="hidden absolute top-1 right-2 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center"></span>
+        </button>
+
+        <button type="button" data-tab="tarjetas" onclick="switchTab('tarjetas')" class="nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-slate-500 transition active:scale-95">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z" />
+          </svg>
+          <span class="text-[11px] font-semibold leading-tight">Tarjetas</span>
+        </button>
+      </div>
     </nav>
-  </header>
 
-  <main>
-    <!-- PESTAÑA POR DÍA -->
-    <section id="panel-dia" class="panel active">
-      <div class="card">
-        <h2>Recordatorios por día</h2>
-        <div class="day-bar">
-          <label for="selectedDate" style="margin:0;">Ver fecha:</label>
-          <input type="date" id="selectedDate" />
-          <button class="btn-secondary btn-sm" id="btnGoToday">Ir a hoy</button>
-        </div>
-        <div class="item-sub" id="selectedDateSummary"></div>
+    <!-- Notificación flotante tipo Toast (reemplaza alert() de forma limpia y no bloqueante) -->
+    <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+    <!-- Contenedor de Modales -->
+    <div id="modal-backdrop" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="handleBackdropClick(event)">
+      <div id="modal-panel" class="w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[90vh] flex flex-col animate-modal overflow-hidden">
+        <!-- Contenido inyectado dinámicamente -->
       </div>
+    </div>
 
-      <div class="card">
-        <h3>Agenda y recordatorios para esta fecha</h3>
-        <div id="dayRemindersList"></div>
-      </div>
-
-      <div class="card">
-        <h3>Estado de tarjetas en esta fecha</h3>
-        <div id="dayCardsList"></div>
-      </div>
-    </section>
-
-    <!-- PESTAÑA CASA -->
-    <section id="panel-casa" class="panel">
-      <div class="card">
-        <h2>Nueva tarea o recordatorio de casa</h2>
-        <form id="formCasa">
-          <div class="grid-2">
-            <div>
-              <label for="casaTitulo">Tarea / Recordatorio</label>
-              <input id="casaTitulo" required placeholder="Ej. Lavar ropa, sacar basura, comprar gas" />
-            </div>
-            <div>
-              <label for="casaFecha">Fecha</label>
-              <input id="casaFecha" type="date" required />
-            </div>
-            <div>
-              <label for="casaFreq">Frecuencia</label>
-              <select id="casaFreq">
-                <option value="una-vez">Una sola vez</option>
-                <option value="diaria">Diaria</option>
-                <option value="semanal">Semanal (mismo día de semana)</option>
-                <option value="mensual">Mensual (mismo día del mes)</option>
-              </select>
-            </div>
-            <div>
-              <label for="casaNota">Nota (opcional)</label>
-              <input id="casaNota" placeholder="Ej. Revisar detergente" />
-            </div>
-          </div>
-          <div class="btn-row">
-            <button class="btn-primary" type="submit">Guardar tarea</button>
-          </div>
-        </form>
-      </div>
-
-      <div class="card">
-        <h2>Tareas de la casa</h2>
-        <div id="casaList"></div>
-      </div>
-    </section>
-
-    <!-- PESTAÑA RECIBOS Y DEUDAS -->
-    <section id="panel-pagos" class="panel">
-      <div class="card">
-        <h2>Nuevo recibo o deuda</h2>
-        <form id="formPago">
-          <div class="grid-2">
-            <div>
-              <label for="pagoTipo">Tipo</label>
-              <select id="pagoTipo">
-                <option value="recibo">Recibo por pagar</option>
-                <option value="deuda">Deuda</option>
-              </select>
-            </div>
-            <div>
-              <label for="pagoNombre">Concepto</label>
-              <input id="pagoNombre" required placeholder="Ej. Luz, agua, internet, préstamo" />
-            </div>
-            <div>
-              <label for="pagoMonto">Monto</label>
-              <input id="pagoMonto" type="number" step="0.01" min="0" placeholder="0.00" />
-            </div>
-            <div>
-              <label for="pagoVence">Fecha límite de pago</label>
-              <input id="pagoVence" type="date" required />
-            </div>
-          </div>
-          <div class="btn-row">
-            <button class="btn-primary" type="submit">Guardar recibo / deuda</button>
-          </div>
-        </form>
-      </div>
-
-      <div class="card">
-        <h2>Recibos y deudas (con tiempo restante)</h2>
-        <div id="pagosList"></div>
-      </div>
-    </section>
-
-    <!-- PESTAÑA TARJETAS Y MSI -->
-    <section id="panel-tarjetas" class="panel">
-      <div class="card">
-        <h2>Resumen general de tarjetas</h2>
-        <div class="kpi-grid" id="cardsKpis"></div>
-      </div>
-
-      <div class="card">
-        <h2>Agregar tarjeta de crédito</h2>
-        <form id="formTarjeta">
-          <div class="grid-2">
-            <div>
-              <label for="cardNombre">Nombre de la tarjeta</label>
-              <input id="cardNombre" required placeholder="Ej. Azul, Oro, Departamental" />
-            </div>
-            <div>
-              <label for="cardCorte">Día de corte (1 - 31)</label>
-              <input id="cardCorte" type="number" min="1" max="31" required placeholder="Ej. 15" />
-            </div>
-            <div>
-              <label for="cardLimite">Día límite de pago (1 - 31)</label>
-              <input id="cardLimite" type="number" min="1" max="31" required placeholder="Ej. 5" />
-            </div>
-            <div>
-              <label for="cardNota">Estrategia / Nota (opcional)</label>
-              <input id="cardNota" placeholder="Ej. Usar después del corte" />
-            </div>
-          </div>
-          <div class="btn-row">
-            <button class="btn-primary" type="submit">Guardar tarjeta</button>
-          </div>
-        </form>
-      </div>
-
-      <div class="card">
-        <h2>Mis tarjetas y estrategia según fecha</h2>
-        <div id="tarjetasList"></div>
-      </div>
-
-      <div class="card">
-        <h2>Registrar compra a Meses Sin Intereses (MSI)</h2>
-        <form id="formMsi">
-          <div class="grid-2">
-            <div>
-              <label for="msiTarjeta">Tarjeta</label>
-              <select id="msiTarjeta" required></select>
-            </div>
-            <div>
-              <label for="msiConcepto">Concepto de la compra</label>
-              <input id="msiConcepto" required placeholder="Ej. Celular, llantas, línea blanca" />
-            </div>
-            <div>
-              <label for="msiMontoTotal">Monto total diferido</label>
-              <input id="msiMontoTotal" type="number" step="0.01" min="0.01" required placeholder="12000.00" />
-            </div>
-            <div>
-              <label for="msiMeses">Plazo (1 a 12 meses)</label>
-              <select id="msiMeses">
-                <option value="3">3 meses</option>
-                <option value="6">6 meses</option>
-                <option value="9">9 meses</option>
-                <option value="12" selected>12 meses</option>
-              </select>
-            </div>
-            <div>
-              <label for="msiInicio">Mes de inicio / primer cargo</label>
-              <input id="msiInicio" type="month" required />
-            </div>
-          </div>
-          <div class="btn-row">
-            <button class="btn-primary" type="submit">Agregar plan a meses</button>
-          </div>
-        </form>
-      </div>
-
-      <div class="card">
-        <h2>Compras activas a meses</h2>
-        <div id="msiList"></div>
-      </div>
-
-      <div class="card">
-        <h2>Proyección de pagos a 12 meses (MSI)</h2>
-        <div class="item-sub" style="margin-bottom:10px;">
-          Muestra cuánto pagarás de MSI cada mes según el plazo de cada compra, separando el pago mensual de tu saldo total diferido.
-        </div>
-        <div id="msiProjectionBox"></div>
-      </div>
-    </section>
-
-    <!-- PESTAÑA RESPALDO -->
-    <section id="panel-respaldo" class="panel">
-      <div class="card">
-        <h2>Guardar y mover datos entre dispositivos</h2>
-        <p class="item-sub">
-          Los datos se guardan automáticamente en este navegador (<code>localStorage</code>).
-          Para pasar tus datos a otro dispositivo o guardar una copia segura sin depender de tu cuenta de Google, copia o descarga el respaldo JSON.
-        </p>
-        <div class="btn-row">
-          <button class="btn-primary" id="btnExportJson">Descargar JSON</button>
-          <button class="btn-secondary" id="btnCopyJson">Copiar JSON</button>
-          <button class="btn-secondary" id="btnImportJson">Importar desde texto</button>
-          <button class="btn-danger" id="btnClearAll">Borrar todo</button>
-        </div>
-        <div style="margin-top:12px;">
-          <label for="backupBox">Respaldo JSON (pega aquí un respaldo para importar)</label>
-          <textarea id="backupBox" placeholder="Aquí aparecerá tu respaldo o pega un JSON previo para restaurar..."></textarea>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <div class="toast" id="toast"></div>
+  </div>
 
   <script>
-    const STORAGE_KEY = "app_recordatorios_tarjetas_v1";
+    /**
+     * ============================================================================
+     * HOGAR & TARJETAS — Aplicación de Recordatorios y Control Doméstico
+     * Persistencia automática en localStorage + Respaldo JSON
+     * ============================================================================
+     */
 
-    function toIsoDate(dateObj) {
+    const STORAGE_KEY = 'hogar_tarjetas_app_v1';
+
+    // Paleta de colores predefinidos para tarjetas de crédito (con contraste legible)
+    const CARD_COLOR_PRESETS = [
+      { name: 'Índigo Profundo', hex: '#4f46e5' },
+      { name: 'Obsidiana', hex: '#1e293b' },
+      { name: 'Esmeralda', hex: '#059669' },
+      { name: 'Rubí', hex: '#e11d48' },
+      { name: 'Ámbar Dorado', hex: '#d97706' },
+      { name: 'Cian', hex: '#0284c7' },
+      { name: 'Morado Real', hex: '#7c3aed' },
+      { name: 'Rosa Neón', hex: '#db2777' }
+    ];
+
+    // Estado global de la aplicación
+    let state = {
+      activeTab: 'inicio',
+      tareasFilter: 'pendientes', // 'todas' | 'pendientes' | 'cumplidas'
+      mandadoSubTab: 'falta',     // 'falta' | 'inventario'
+      selectedMonth: getCurrentYearMonth(), // 'YYYY-MM' para compras mensuales
+      lastSavedAt: null,
+      data: {
+        tareas: [],
+        mandado: [],
+        inventario: [],
+        recibos: [],
+        tarjetas: [],
+        deudasMeses: [],
+        comprasMensuales: []
+      }
+    };
+
+    // --------------------------------------------------------------------------
+    // UTILIDADES DE FECHA Y FORMATO
+    // --------------------------------------------------------------------------
+
+    /**
+     * Obtiene la fecha local actual como objeto Date normalizado a 00:00:00
+     */
+    function getTodayDate() {
+      const now = new Date();
+      return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    }
+
+    /**
+     * Convierte una cadena 'YYYY-MM-DD' a Date local a las 00:00:00
+     */
+    function parseISODateLocal(isoStr) {
+      if (!isoStr || typeof isoStr !== 'string') return null;
+      const parts = isoStr.split('-');
+      if (parts.length !== 3) return null;
+      const y = parseInt(parts[0], 10);
+      const m = parseInt(parts[1], 10) - 1;
+      const d = parseInt(parts[2], 10);
+      if (isNaN(y) || isNaN(m) || isNaN(d)) return null;
+      return new Date(y, m, d);
+    }
+
+    /**
+     * Formatea un Date local a 'YYYY-MM-DD'
+     */
+    function toISODateLocal(dateObj) {
       const y = dateObj.getFullYear();
-      const m = String(dateObj.getMonth() + 1).padStart(2, "0");
-      const d = String(dateObj.getDate()).padStart(2, "0");
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
       return `${y}-${m}-${d}`;
     }
 
-    function toYearMonth(dateObj) {
-      const y = dateObj.getFullYear();
-      const m = String(dateObj.getMonth() + 1).padStart(2, "0");
-      return `${y}-${m}`;
+    /**
+     * Obtiene el mes actual en formato 'YYYY-MM'
+     */
+    function getCurrentYearMonth() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     }
 
-    function parseIsoDate(iso) {
-      const [y, m, d] = iso.split("-").map(Number);
-      return new Date(y, m - 1, d);
+    /**
+     * Formatea 'YYYY-MM' a español legible (ej. "Diciembre 2026")
+     */
+    function formatYearMonthES(ym) {
+      if (!ym) return '';
+      const [y, m] = ym.split('-').map(Number);
+      const d = new Date(y, (m || 1) - 1, 1);
+      const text = d.toLocaleDateString('es-MX', { month: 'long', year: 'numeric' });
+      return text.charAt(0).toUpperCase() + text.slice(1);
     }
 
-    function daysBetween(fromIso, toIso) {
-      const msPerDay = 86400000;
-      const a = parseIsoDate(fromIso);
-      const b = parseIsoDate(toIso);
-      return Math.round((b - a) / msPerDay);
+    /**
+     * Formatea una fecha 'YYYY-MM-DD' a formato corto en español (ej. "2 dic 2026")
+     */
+    function formatShortDateES(isoStr) {
+      const d = parseISODateLocal(isoStr);
+      if (!d) return '';
+      return d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
     }
 
-    function formatHumanDate(iso) {
-      return parseIsoDate(iso).toLocaleDateString("es-MX", {
-        weekday: "long",
-        year: "numeric",
-        month: "short",
-        day: "numeric"
-      });
+    /**
+     * Calcula diferencia en días enteros entre dos fechas (d2 - d1)
+     */
+    function diffDays(date1, date2) {
+      const msPerDay = 1000 * 60 * 60 * 24;
+      const utc1 = Date.UTC(date1.getFullYear(), date1.getMonth(), date1.getDate());
+      const utc2 = Date.UTC(date2.getFullYear(), date2.getMonth(), date2.getDate());
+      return Math.round((utc2 - utc1) / msPerDay);
     }
 
-    function formatMonthLabel(ym) {
-      const [y, m] = ym.split("-").map(Number);
-      return new Date(y, m - 1, 1).toLocaleDateString("es-MX", {
-        month: "short",
-        year: "numeric"
-      });
-    }
-
-    function monthDiff(startYm, targetYm) {
-      const [sy, sm] = startYm.split("-").map(Number);
-      const [ty, tm] = targetYm.split("-").map(Number);
-      return (ty - sy) * 12 + (tm - sm);
-    }
-
-    function addMonthsYm(baseYm, offset) {
-      const [y, m] = baseYm.split("-").map(Number);
-      const dt = new Date(y, (m - 1) + offset, 1);
-      return toYearMonth(dt);
-    }
-
-    function fmtMoney(n) {
-      return "$" + Number(n || 0).toLocaleString("es-MX", {
-        minimumFractionDigits: 2,
+    /**
+     * Formatea moneda en MXN (o genérica limpia)
+     */
+    function formatMoney(amount) {
+      const num = Number(amount) || 0;
+      return num.toLocaleString('es-MX', {
+        style: 'currency',
+        currency: 'MXN',
+        minimumFractionDigits: num % 1 === 0 ? 0 : 2,
         maximumFractionDigits: 2
       });
     }
 
-    const nowDate = new Date();
-    const todayIso = toIsoDate(nowDate);
-    const currentYm = toYearMonth(nowDate);
+    /**
+     * Escapa texto HTML para evitar inyección accidental
+     */
+    function escapeHTML(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
 
-    const defaultData = {
-      casa: [
-        { id: crypto.randomUUID(), titulo: "Revisar recibos pendientes", fecha: todayIso, freq: "semanal", nota: "", done: false }
-      ],
-      pagos: [],
-      tarjetas: [],
-      msi: []
-    };
+    /**
+     * Genera un ID único
+     */
+    function generateId(prefix = 'id') {
+      return `${prefix}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    }
 
-    let state = loadState();
-    let activeDate = todayIso;
+    /**
+     * Determina si un color hexadecimal es claro u oscuro para elegir texto negro o blanco
+     */
+    function isLightColor(hex) {
+      if (!hex || !hex.startsWith('#')) return false;
+      let clean = hex.replace('#', '');
+      if (clean.length === 3) {
+        clean = clean.split('').map(c => c + c).join('');
+      }
+      const r = parseInt(clean.substring(0, 2), 16);
+      const g = parseInt(clean.substring(2, 4), 16);
+      const b = parseInt(clean.substring(4, 6), 16);
+      const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      return luminance > 0.65;
+    }
 
+    // --------------------------------------------------------------------------
+    // NOTIFICACIONES TOAST Y PERSISTENCIA (LOCALSTORAGE)
+    // --------------------------------------------------------------------------
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const palette = {
+        success: 'bg-emerald-900 text-white border-emerald-700',
+        warning: 'bg-amber-900 text-white border-amber-700',
+        danger: 'bg-rose-900 text-white border-rose-700',
+        info: 'bg-slate-900 text-white border-slate-700'
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-xl text-xs sm:text-sm font-medium flex items-center justify-between gap-3 animate-modal ${palette[type] || palette.info}`;
+      toast.innerHTML = `<span>${escapeHTML(message)}</span>`;
+
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-6px)';
+        toast.style.transition = 'all 0.2s ease';
+        setTimeout(() => toast.remove(), 220);
+      }, 2600);
+    }
+
+    /**
+     * Guarda el estado actual en localStorage con manejo de errores
+     */
+    function saveState() {
+      try {
+        state.lastSavedAt = new Date().toISOString();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          tareas: state.data.tareas,
+          mandado: state.data.mandado,
+          inventario: state.data.inventario,
+          recibos: state.data.recibos,
+          tarjetas: state.data.tarjetas,
+          deudasMeses: state.data.deudasMeses,
+          comprasMensuales: state.data.comprasMensuales,
+          selectedMonth: state.selectedMonth,
+          lastSavedAt: state.lastSavedAt
+        }));
+        updateBadges();
+      } catch (err) {
+        console.error('Error guardando en localStorage:', err);
+        showToast('No se pudo guardar localmente (verifica espacio o modo privado).', 'warning');
+      }
+    }
+
+    /**
+     * Carga datos desde localStorage; si no existen o están vacíos, carga datos de ejemplo útiles
+     */
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return structuredClone(defaultData);
-        const parsed = JSON.parse(raw);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.data = {
+            tareas: Array.isArray(parsed.tareas) ? parsed.tareas : [],
+            mandado: Array.isArray(parsed.mandado) ? parsed.mandado : [],
+            inventario: Array.isArray(parsed.inventario) ? parsed.inventario : [],
+            recibos: Array.isArray(parsed.recibos) ? parsed.recibos : [],
+            tarjetas: Array.isArray(parsed.tarjetas) ? parsed.tarjetas : [],
+            deudasMeses: Array.isArray(parsed.deudasMeses) ? parsed.deudasMeses : [],
+            comprasMensuales: Array.isArray(parsed.comprasMensuales) ? parsed.comprasMensuales : []
+          };
+          if (parsed.selectedMonth) {
+            state.selectedMonth = parsed.selectedMonth;
+          }
+          state.lastSavedAt = parsed.lastSavedAt || null;
+          return;
+        }
+      } catch (err) {
+        console.error('Error leyendo localStorage:', err);
+      }
+
+      // Primera visita: cargar datos de ejemplo editables para mostrar cómo funciona todo
+      seedSampleData(false);
+    }
+
+    /**
+     * Crea datos de ejemplo realistas y adaptados a la fecha actual
+     */
+    function seedSampleData(notify = true) {
+      const today = getTodayDate();
+      const arrivalRecent = new Date(today);
+      arrivalRecent.setDate(today.getDate() - 3); // Llegó hace 3 días (activo para pagar)
+
+      const arrivalUpcoming = new Date(today);
+      arrivalUpcoming.setDate(today.getDate() + 4); // Llega en 4 días
+
+      const currentYM = getCurrentYearMonth();
+
+      state.data = {
+        tareas: [
+          {
+            id: generateId('tar'),
+            titulo: 'Lavar ropa blanca y tender',
+            espacio: 'Lavandería',
+            prioridad: 'alta',
+            completada: false,
+            nota: 'Revisar etiquetas antes de centrifugar',
+            creadaEn: toISODateLocal(today)
+          },
+          {
+            id: generateId('tar'),
+            titulo: 'Limpiar refrigerador y revisar caducidades',
+            espacio: 'Cocina',
+            prioridad: 'media',
+            completada: false,
+            nota: '',
+            creadaEn: toISODateLocal(today)
+          },
+          {
+            id: generateId('tar'),
+            titulo: 'Sacar basura orgánica',
+            espacio: 'Patio',
+            prioridad: 'alta',
+            completada: true,
+            nota: '',
+            creadaEn: toISODateLocal(today)
+          }
+        ],
+        mandado: [
+          { id: generateId('man'), nombre: 'Tortillas de maíz', cantidad: '1 kg', comprado: false },
+          { id: generateId('man'), nombre: 'Jitomate saladet', cantidad: '1 kg', comprado: false },
+          { id: generateId('man'), nombre: 'Huevo', cantidad: '1 tapa', comprado: true }
+        ],
+        inventario: [
+          { id: generateId('inv'), nombre: 'Aceite de cocina', estado: 'Queda poco', nota: 'Despensa' },
+          { id: generateId('inv'), nombre: 'Arroz blanco', estado: 'Suficiente', nota: '2 kg aprox.' },
+          { id: generateId('inv'), nombre: 'Detergente líquido', estado: 'Por terminarse', nota: 'Lavandería' },
+          { id: generateId('inv'), nombre: 'Café soluble', estado: 'Suficiente', nota: 'Alacena' }
+        ],
+        recibos: [
+          {
+            id: generateId('rec'),
+            nombre: 'Recibo de Luz (CFE)',
+            monto: 680,
+            fechaLlegada: toISODateLocal(arrivalRecent),
+            diasParaPagar: 14,
+            pagado: false,
+            nota: 'Pagar en app o supermercado'
+          },
+          {
+            id: generateId('rec'),
+            nombre: 'Internet y Telefonía',
+            monto: 549,
+            fechaLlegada: toISODateLocal(arrivalUpcoming),
+            diasParaPagar: 10,
+            pagado: false,
+            nota: 'Cargo mensual hogar'
+          }
+        ],
+        tarjetas: [
+          {
+            id: generateId('crd'),
+            nombre: 'Tarjeta Azul Principal',
+            color: '#4f46e5',
+            diaCorte: 5,
+            limite: 35000,
+            nota: 'Ideal justo después del día 5 para tener ~45 días de financiamiento'
+          },
+          {
+            id: generateId('crd'),
+            nombre: 'Tarjeta Negra Compras',
+            color: '#1e293b',
+            diaCorte: 20,
+            limite: 50000,
+            nota: 'Buena opción en la primera quincena si la Azul está próxima a cortar'
+          }
+        ],
+        deudasMeses: [
+          {
+            id: generateId('msi'),
+            concepto: 'Colchón matrimonial (12 MSI)',
+            tarjetaId: '',
+            montoTotal: 7200,
+            mesesTotales: 12,
+            mesesPagados: 4,
+            pagada: false
+          },
+          {
+            id: generateId('msi'),
+            concepto: 'Freidora de aire (6 MSI)',
+            tarjetaId: '',
+            montoTotal: 1800,
+            mesesTotales: 6,
+            mesesPagados: 6,
+            pagada: true
+          }
+        ],
+        comprasMensuales: [
+          {
+            id: generateId('cmp'),
+            mes: currentYM,
+            tarjetaNombre: 'Tarjeta Azul Principal',
+            concepto: 'Supermercado quincenal',
+            monto: 1650
+          },
+          {
+            id: generateId('cmp'),
+            mes: currentYM,
+            tarjetaNombre: 'Tarjeta Negra Compras',
+            concepto: 'Farmacia y botiquín',
+            monto: 420
+          }
+        ]
+      };
+
+      // Vincular primera deuda al menos si hay tarjetas
+      if (state.data.tarjetas.length > 0 && state.data.deudasMeses.length > 0) {
+        state.data.deudasMeses[0].tarjetaId = state.data.tarjetas[0].id;
+      }
+
+      saveState();
+      render();
+      if (notify) {
+        showToast('Se cargaron datos de ejemplo para que pruebes todo.', 'success');
+      }
+    }
+
+    // --------------------------------------------------------------------------
+    // LÓGICA INTELIGENTE DE RECORDATORIOS (RECIBOS Y TARJETAS)
+    // --------------------------------------------------------------------------
+
+    /**
+     * Evalúa el estado de un recibo respecto a la fecha de hoy:
+     * - Si pagado === true: estado 'pagado' (no genera alerta activa)
+     * - Si hoy >= fechaLlegada y hoy <= fechaVencimiento: estado 'activo' (en ventana de pago)
+     * - Si hoy > fechaVencimiento: estado 'vencido' (vencido sin pagar, sigue alertando)
+     * - Si hoy < fechaLlegada: estado 'programado' (aún no llega, pero se muestra en lista de recibos)
+     */
+    function evaluateReceipt(recibo, today = getTodayDate()) {
+      const llegada = parseISODateLocal(recibo.fechaLlegada);
+      const dias = Math.max(1, parseInt(recibo.diasParaPagar, 10) || 1);
+
+      if (!llegada) {
         return {
-          casa: Array.isArray(parsed.casa) ? parsed.casa : [],
-          pagos: Array.isArray(parsed.pagos) ? parsed.pagos : [],
-          tarjetas: Array.isArray(parsed.tarjetas) ? parsed.tarjetas : [],
-          msi: Array.isArray(parsed.msi) ? parsed.msi : []
+          status: recibo.pagado ? 'pagado' : 'pendiente',
+          vencimiento: null,
+          diasRestantes: null,
+          isAlert: !recibo.pagado,
+          label: recibo.pagado ? 'Pagado' : 'Pendiente'
         };
-      } catch {
-        return structuredClone(defaultData);
       }
-    }
 
-    function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      renderAll();
-    }
+      // El día de llegada cuenta como día 1 de disponibilidad, venciendo tras (dias - 1) días adicionales
+      const vencimiento = new Date(llegada.getFullYear(), llegada.getMonth(), llegada.getDate() + (dias - 1));
+      const diasParaVencer = diffDays(today, vencimiento);
+      const diasDesdeLlegada = diffDays(llegada, today);
 
-    function showToast(msg) {
-      const el = document.getElementById("toast");
-      el.textContent = msg;
-      el.classList.add("show");
-      setTimeout(() => el.classList.remove("show"), 2000);
-    }
-
-    function occursOnDate(task, iso) {
-      if (task.fecha === iso) return true;
-      const base = parseIsoDate(task.fecha);
-      const target = parseIsoDate(iso);
-      if (target < base) return false;
-      if (task.freq === "diaria") return true;
-      if (task.freq === "semanal") return base.getDay() === target.getDay();
-      if (task.freq === "mensual") return base.getDate() === target.getDate();
-      return false;
-    }
-
-    function cardStatusForDate(card, iso) {
-      const d = parseIsoDate(iso).getDate();
-      const corte = Number(card.corte);
-      const limite = Number(card.limite);
-
-      const diffAfterCorte = (d - corte + 31) % 31;
-      if (d === corte) {
-        return { label: "Hoy es día de corte", type: "warn", desc: "Revisa tu estado de cuenta; tras el corte inicia el nuevo ciclo." };
-      }
-      if (d === limite) {
-        return { label: "Hoy vence pago", type: "danger", desc: "Paga hoy o antes de tu límite para evitar intereses." };
-      }
-      if (diffAfterCorte >= 1 && diffAfterCorte <= 7) {
-        return { label: "Recomendada para usar hoy", type: "ok", desc: "Recién pasó el corte: obtienes el máximo plazo antes de pagar." };
-      }
-      return { label: "Ciclo en curso", type: "info", desc: `Corte día ${corte} · Límite día ${limite}` };
-    }
-
-    function getMsiStatsForYm(plan, ym) {
-      const idx = monthDiff(plan.inicio, ym); // 0 = primer mes del plan
-      const meses = Number(plan.meses) || 1;
-      const total = Number(plan.montoTotal) || 0;
-      const mensualidad = total / meses;
-
-      if (idx < 0) {
+      if (recibo.pagado) {
         return {
-          active: false,
-          cuota: 0,
-          remainingBalance: total,
-          remainingMonths: meses,
-          cuotaNum: 0
-        };
-      }
-      if (idx >= meses) {
-        return {
-          active: false,
-          cuota: 0,
-          remainingBalance: 0,
-          remainingMonths: 0,
-          cuotaNum: meses
+          status: 'pagado',
+          vencimiento,
+          diasRestantes: diasParaVencer,
+          isAlert: false,
+          label: 'Pagado'
         };
       }
 
-      // En el mes idx (0-indexed), esta cuota corresponde al pago idx + 1; quedan meses - idx cuotas incluyendo esta
-      const remainingMonths = meses - idx;
-      const remainingBalance = mensualidad * remainingMonths;
+      if (today < llegada) {
+        const faltanLlegar = diffDays(today, llegada);
+        return {
+          status: 'programado',
+          vencimiento,
+          diasRestantes: diasParaVencer,
+          isAlert: false,
+          label: faltanLlegar === 1 ? 'Llega mañana' : `Llega en ${faltanLlegar} días`
+        };
+      }
+
+      if (today > vencimiento) {
+        const diasVencido = Math.abs(diasParaVencer);
+        return {
+          status: 'vencido',
+          vencimiento,
+          diasRestantes: diasParaVencer,
+          isAlert: true,
+          label: `Vencido hace ${diasVencido} ${diasVencido === 1 ? 'día' : 'días'} · ¡Aún sin pagar!`
+        };
+      }
+
+      // Dentro de la ventana activa [llegada .. vencimiento]
+      let msg = '';
+      if (diasParaVencer === 0) {
+        msg = '¡Vence HOY! Pagar antes de que cierre el plazo';
+      } else if (diasParaVencer === 1) {
+        msg = 'Vence mañana (queda 1 día de plazo)';
+      } else {
+        msg = `En periodo de pago · Quedan ${diasParaVencer} días (llegó hace ${Math.max(0, diasDesdeLlegada)} d)`;
+      }
 
       return {
-        active: true,
-        cuota: mensualidad,
-        remainingBalance,
-        remainingMonths,
-        cuotaNum: idx + 1
+        status: 'activo',
+        vencimiento,
+        diasRestantes: diasParaVencer,
+        isAlert: true,
+        label: msg
       };
     }
 
-    function renderAll() {
-      document.getElementById("todayBadge").textContent = `Hoy: ${formatHumanDate(todayIso)}`;
-      document.getElementById("selectedDate").value = activeDate;
-      document.getElementById("selectedDateSummary").textContent =
-        activeDate === todayIso
-          ? `Mostrando recordatorios de HOY (${formatHumanDate(activeDate)}).`
-          : `Mostrando recordatorios para ${formatHumanDate(activeDate)}.`;
-
-      renderDayTab();
-      renderCasaTab();
-      renderPagosTab();
-      renderTarjetasTab();
-    }
-
-    function renderDayTab() {
-      const list = document.getElementById("dayRemindersList");
-      const dayCasa = state.casa.filter(t => occursOnDate(t, activeDate));
-      const dayPagos = state.pagos.filter(p => !p.pagado && p.vence === activeDate);
-
-      let html = "";
-      dayPagos.forEach(p => {
-        html += `
-          <div class="item">
-            <div>
-              <div class="item-title">[${p.tipo.toUpperCase()}] ${escapeHtml(p.nombre)}</div>
-              <div class="item-sub">Vence en esta fecha · Monto: ${fmtMoney(p.monto)}</div>
-              <span class="pill pill-danger">Vence hoy</span>
-            </div>
-          </div>
-        `;
-      });
-
-      dayCasa.forEach(t => {
-        html += `
-          <div class="item ${t.done ? "done" : ""}">
-            <div>
-              <div class="item-title">${escapeHtml(t.titulo)}</div>
-              <div class="item-sub">${t.nota ? escapeHtml(t.nota) + " · " : ""}Frecuencia: ${t.freq}</div>
-            </div>
-            <div class="item-actions">
-              <button class="btn-secondary btn-sm" onclick="toggleCasa('${t.id}')">${t.done ? "Reabrir" : "Hecho"}</button>
-            </div>
-          </div>
-        `;
-      });
-
-      list.innerHTML = html || `<div class="item-sub">No hay tareas ni vencimientos registrados para esta fecha.</div>`;
-
-      const cardsBox = document.getElementById("dayCardsList");
-      if (!state.tarjetas.length) {
-        cardsBox.innerHTML = `<div class="item-sub">Aún no has agregado tarjetas de crédito.</div>`;
-        return;
+    /**
+     * Calcula qué tarjeta de crédito conviene usar hoy según el día del mes actual
+     * y el día de corte de cada tarjeta registrada.
+     */
+    function getCardRecommendationForToday(today = getTodayDate()) {
+      const tarjetas = state.data.tarjetas;
+      if (!tarjetas || tarjetas.length === 0) {
+        return {
+          bestCard: null,
+          summary: 'Agrega tus tarjetas de crédito y su día de corte para recibir sugerencias según la fecha de hoy.',
+          items: []
+        };
       }
 
-      const activeYm = activeDate.slice(0, 7);
-      cardsBox.innerHTML = state.tarjetas.map(c => {
-        const st = cardStatusForDate(c, activeDate);
-        const msiMes = state.msi
-          .filter(m => m.tarjetaId === c.id)
-          .reduce((acc, m) => acc + getMsiStatsForYm(m, activeYm).cuota, 0);
+      const currentDay = today.getDate();
+      const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
 
-        return `
-          <div class="item">
-            <div>
-              <div class="item-title">${escapeHtml(c.nombre)}</div>
-              <div class="item-sub">${st.desc}${c.nota ? " · " + escapeHtml(c.nota) : ""}</div>
-              <div class="item-sub">Cargo MSI en ${formatMonthLabel(activeYm)}: <strong>${fmtMoney(msiMes)}</strong></div>
-              <span class="pill pill-${st.type}">${st.label}</span>
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
+      const evaluated = tarjetas.map(card => {
+        const corte = Math.min(31, Math.max(1, parseInt(card.diaCorte, 10) || 1));
+        const effectiveCorte = Math.min(corte, daysInMonth);
 
-    function renderCasaTab() {
-      const box = document.getElementById("casaList");
-      if (!state.casa.length) {
-        box.innerHTML = `<div class="item-sub">Sin tareas registradas.</div>`;
-        return;
-      }
-      box.innerHTML = state.casa.map(t => `
-        <div class="item ${t.done ? "done" : ""}">
-          <div>
-            <div class="item-title">${escapeHtml(t.titulo)}</div>
-            <div class="item-sub">Inicio: ${t.fecha} · Frecuencia: ${t.freq}${t.nota ? " · " + escapeHtml(t.nota) : ""}</div>
-          </div>
-          <div class="item-actions">
-            <button class="btn-secondary btn-sm" onclick="toggleCasa('${t.id}')">${t.done ? "Reabrir" : "Hecho"}</button>
-            <button class="btn-danger btn-sm" onclick="deleteItem('casa', '${t.id}')">Borrar</button>
-          </div>
-        </div>
-      `).join("");
-    }
+        // Días transcurridos desde el último corte (considerando mes anterior si hoy es antes del corte)
+        let daysSinceCut = 0;
+        let daysUntilCut = 0;
+        let statusType = 'neutral'; // 'ideal' | 'ok' | 'cerca_corte' | 'hoy_corte'
+        let reason = '';
+        let score = 0;
 
-    function renderPagosTab() {
-      const box = document.getElementById("pagosList");
-      if (!state.pagos.length) {
-        box.innerHTML = `<div class="item-sub">No tienes recibos o deudas registradas.</div>`;
-        return;
-      }
+        if (currentDay === effectiveCorte) {
+          statusType = 'hoy_corte';
+          daysSinceCut = 0;
+          daysUntilCut = 0;
+          reason = `Hoy es día de corte (${effectiveCorte}). Si esperas a mañana o usas después del corte, ganas un ciclo completo.`;
+          score = 20;
+        } else if (currentDay > effectiveCorte) {
+          daysSinceCut = currentDay - effectiveCorte;
+          // Próximo corte es el mes siguiente
+          const nextMonthDays = new Date(today.getFullYear(), today.getMonth() + 2, 0).getDate();
+          const nextCorte = Math.min(corte, nextMonthDays);
+          daysUntilCut = (daysInMonth - currentDay) + nextCorte;
 
-      const sorted = [...state.pagos].sort((a, b) => a.vence.localeCompare(b.vence));
-      box.innerHTML = sorted.map(p => {
-        const diff = daysBetween(todayIso, p.vence);
-        let badgeText = "";
-        let badgeClass = "pill-info";
-
-        if (p.pagado) {
-          badgeText = "Pagado";
-          badgeClass = "pill-ok";
-        } else if (diff < 0) {
-          badgeText = `Vencido hace ${Math.abs(diff)} día(s)`;
-          badgeClass = "pill-danger";
-        } else if (diff === 0) {
-          badgeText = "Vence hoy";
-          badgeClass = "pill-danger";
-        } else if (diff <= 5) {
-          badgeText = `Quedan ${diff} día(s)`;
-          badgeClass = "pill-warn";
+          if (daysSinceCut <= 7) {
+            statusType = 'ideal';
+            reason = `Recién cortó hace ${daysSinceCut} ${daysSinceCut === 1 ? 'día' : 'días'} (día ${effectiveCorte}). Máximo plazo para pagar.`;
+            score = 100 - daysSinceCut;
+          } else {
+            statusType = 'ok';
+            reason = `Ya pasó el corte del día ${effectiveCorte}. Faltan ~${daysUntilCut} días para el próximo corte.`;
+            score = 70 - Math.min(30, daysSinceCut);
+          }
         } else {
-          badgeText = `Quedan ${diff} día(s)`;
-          badgeClass = "pill-ok";
+          // currentDay < effectiveCorte
+          daysUntilCut = effectiveCorte - currentDay;
+          const prevMonthDays = new Date(today.getFullYear(), today.getMonth(), 0).getDate();
+          const prevCorte = Math.min(corte, prevMonthDays);
+          daysSinceCut = (prevMonthDays - prevCorte) + currentDay;
+
+          if (daysUntilCut <= 3) {
+            statusType = 'cerca_corte';
+            reason = `¡Atención! Tu corte es en ${daysUntilCut} ${daysUntilCut === 1 ? 'día' : 'días'} (día ${effectiveCorte}). Las compras de hoy entrarán pronto a pago.`;
+            score = 10 + daysUntilCut;
+          } else {
+            statusType = 'ok';
+            reason = `Faltan ${daysUntilCut} días para el corte del día ${effectiveCorte}.`;
+            score = 55 + Math.min(20, daysUntilCut);
+          }
         }
 
-        return `
-          <div class="item ${p.pagado ? "done" : ""}">
-            <div>
-              <div class="item-title">[${p.tipo.toUpperCase()}] ${escapeHtml(p.nombre)} — ${fmtMoney(p.monto)}</div>
-              <div class="item-sub">Vence: ${formatHumanDate(p.vence)}</div>
-              <span class="pill ${badgeClass}">${badgeText}</span>
-            </div>
-            <div class="item-actions">
-              <button class="btn-secondary btn-sm" onclick="togglePagado('${p.id}')">${p.pagado ? "Marcar pendiente" : "Marcar pagado"}</button>
-              <button class="btn-danger btn-sm" onclick="deleteItem('pagos', '${p.id}')">Borrar</button>
-            </div>
-          </div>
-        `;
-      }).join("");
+        return {
+          card,
+          corte: effectiveCorte,
+          daysSinceCut,
+          daysUntilCut,
+          statusType,
+          reason,
+          score
+        };
+      });
+
+      // Ordenar por mayor conveniencia hoy
+      evaluated.sort((a, b) => b.score - a.score);
+      const best = evaluated[0];
+
+      return {
+        bestCard: best,
+        items: evaluated
+      };
     }
+
+    // --------------------------------------------------------------------------
+    // NAVEGACIÓN Y ACTUALIZACIÓN DE INSIGNIAS (BADGES)
+    // --------------------------------------------------------------------------
+
+    function switchTab(tabName) {
+      const validTabs = ['inicio', 'tareas', 'mandado', 'recibos', 'tarjetas'];
+      if (!validTabs.includes(tabName)) return;
+      state.activeTab = tabName;
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function updateBadges() {
+      const pendingTasks = state.data.tareas.filter(t => !t.completada).length;
+      const pendingMandado = state.data.mandado.filter(m => !m.comprado).length;
+      const today = getTodayDate();
+      const activeReceiptAlerts = state.data.recibos.filter(r => evaluateReceipt(r, today).isAlert).length;
+
+      const bTareas = document.getElementById('badge-tareas');
+      const bMandado = document.getElementById('badge-mandado');
+      const bRecibos = document.getElementById('badge-recibos');
+
+      if (bTareas) {
+        bTareas.textContent = pendingTasks;
+        bTareas.classList.toggle('hidden', pendingTasks === 0);
+      }
+      if (bMandado) {
+        bMandado.textContent = pendingMandado;
+        bMandado.classList.toggle('hidden', pendingMandado === 0);
+      }
+      if (bRecibos) {
+        bRecibos.textContent = activeReceiptAlerts;
+        bRecibos.classList.toggle('hidden', activeReceiptAlerts === 0);
+      }
+    }
+
+    // --------------------------------------------------------------------------
+    // RENDERIZADO PRINCIPAL
+    // --------------------------------------------------------------------------
+
+    function render() {
+      const today = getTodayDate();
+      const headerDate = document.getElementById('header-date');
+      const headerTitle = document.getElementById('header-title');
+      const mainContent = document.getElementById('main-content');
+
+      if (headerDate) {
+        const formatted = today.toLocaleDateString('es-MX', {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric'
+        });
+        headerDate.textContent = formatted.charAt(0).toUpperCase() + formatted.slice(1);
+      }
+
+      const titles = {
+        inicio: 'Hoy y Recordatorios',
+        tareas: 'Tareas de Casa',
+        mandado: 'Mandado e Inventario',
+        recibos: 'Recibos por Pagar',
+        tarjetas: 'Tarjetas, Cortes y Deudas'
+      };
+      if (headerTitle) {
+        headerTitle.textContent = titles[state.activeTab] || 'Hogar & Tarjetas';
+      }
+
+      // Actualizar estado visual de botones en barra inferior
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === state.activeTab;
+        btn.classList.toggle('text-indigo-600', isActive);
+        btn.classList.toggle('bg-indigo-50/80', isActive);
+        btn.classList.toggle('text-slate-500', !isActive);
+      });
+
+      updateBadges();
+
+      if (!mainContent) return;
+
+      switch (state.activeTab) {
+        case 'inicio':
+          mainContent.innerHTML = renderInicioTab(today);
+          break;
+        case 'tareas':
+          mainContent.innerHTML = renderTareasTab();
+          break;
+        case 'mandado':
+          mainContent.innerHTML = renderMandadoTab();
+          break;
+        case 'recibos':
+          mainContent.innerHTML = renderRecibosTab(today);
+          break;
+        case 'tarjetas':
+          mainContent.innerHTML = renderTarjetasTab();
+          break;
+      }
+    }
+
+    // --------------------------------------------------------------------------
+    // 1. VISTA INICIO / RECORDATORIOS DEL DÍA
+    // --------------------------------------------------------------------------
+
+    function renderInicioTab(today) {
+      const activeReceipts = state.data.recibos
+        .map(r => ({ recibo: r, evalInfo: evaluateReceipt(r, today) }))
+        .filter(item => item.evalInfo.isAlert);
+
+      const cardRec = getCardRecommendationForToday(today);
+      const pendingTasks = state.data.tareas.filter(t => !t.completada);
+      const pendingMandado = state.data.mandado.filter(m => !m.comprado);
+      const activeMSI = state.data.deudasMeses.filter(d => !d.pagada && d.mesesPagados < d.mesesTotales);
+
+      return `
+        <!-- Bloque 1: Alertas Activas de Recibos por Pagar (permanecen hasta marcar pagado) -->
+        <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2">
+              <span class="h-8 w-8 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                </svg>
+              </span>
+              <div>
+                <h2 class="text-sm sm:text-base font-bold text-slate-900">Recibos por pagar hoy</h2>
+                <p class="text-[11px] text-slate-500">Se muestran hasta que los marques como pagados</p>
+              </div>
+            </div>
+            <button type="button" onclick="switchTab('recibos')" class="text-xs font-semibold text-indigo-600 hover:underline px-2 py-1">
+              Ver todos
+            </button>
+          </div>
+
+          ${activeReceipts.length === 0 ? `
+            <div class="rounded-2xl bg-emerald-50/70 border border-emerald-200/70 p-3.5 flex items-center gap-3">
+              <span class="h-8 w-8 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 font-bold">✓</span>
+              <p class="text-xs sm:text-sm text-emerald-900 font-medium">
+                No tienes recibos pendientes dentro de fecha de pago hoy.
+              </p>
+            </div>
+          ` : `
+            <div class="space-y-2.5">
+              ${activeReceipts.map(({ recibo, evalInfo }) => {
+                const isVencido = evalInfo.status === 'vencido';
+                return `
+                  <div class="rounded-2xl p-3.5 border ${isVencido ? 'bg-rose-50/90 border-rose-200' : 'bg-amber-50/80 border-amber-200'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-sm font-bold text-slate-900">${escapeHTML(recibo.nombre)}</span>
+                        ${recibo.monto ? `<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-white/90 text-slate-800 border border-slate-200">${formatMoney(recibo.monto)}</span>` : ''}
+                      </div>
+                      <p class="text-xs font-semibold mt-1 ${isVencido ? 'text-rose-700' : 'text-amber-800'}">
+                        ${escapeHTML(evalInfo.label)}
+                      </p>
+                      <p class="text-[11px] text-slate-600 mt-0.5">
+                        Llegó: ${formatShortDateES(recibo.fechaLlegada)} · Vence: ${evalInfo.vencimiento ? formatShortDateES(toISODateLocal(evalInfo.vencimiento)) : '-'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onclick="toggleReciboPagado('${recibo.id}')"
+                      class="w-full sm:w-auto shrink-0 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold shadow-sm transition">
+                      Marcar pagado
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </section>
+
+        <!-- Bloque 2: Sugerencia de Tarjeta de Crédito según Fecha de Hoy -->
+        <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2">
+              <span class="h-8 w-8 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z" />
+                </svg>
+              </span>
+              <div>
+                <h2 class="text-sm sm:text-base font-bold text-slate-900">¿Qué tarjeta conviene usar hoy?</h2>
+                <p class="text-[11px] text-slate-500">Calculado según el día ${today.getDate()} y fechas de corte</p>
+              </div>
+            </div>
+            <button type="button" onclick="switchTab('tarjetas')" class="text-xs font-semibold text-indigo-600 hover:underline px-2 py-1">
+              Gestionar
+            </button>
+          </div>
+
+          ${!cardRec.bestCard ? `
+            <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 text-center">
+              <p class="text-xs sm:text-sm text-slate-600 mb-3">${escapeHTML(cardRec.summary)}</p>
+              <button type="button" onclick="openCardModal()" class="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold active:scale-95 transition">
+                + Agregar tarjeta de crédito
+              </button>
+            </div>
+          ` : `
+            ${(() => {
+              const b = cardRec.bestCard;
+              const bgHex = b.card.color || '#4f46e5';
+              const textColor = isLightColor(bgHex) ? 'text-slate-900' : 'text-white';
+              const subTextColor = isLightColor(bgHex) ? 'text-slate-700' : 'text-white/80';
+              return `
+                <div class="rounded-2xl p-4 shadow-card transition" style="background-color: ${escapeHTML(bgHex)};">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/20 ${textColor} mb-1.5">
+                        Recomendada hoy
+                      </span>
+                      <h3 class="text-base sm:text-lg font-extrabold ${textColor}">${escapeHTML(b.card.nombre)}</h3>
+                    </div>
+                    <div class="text-right ${textColor}">
+                      <span class="text-[11px] block ${subTextColor}">Día de corte</span>
+                      <span class="text-lg font-extrabold">${b.corte}</span>
+                    </div>
+                  </div>
+                  <p class="text-xs sm:text-sm font-medium mt-2.5 leading-relaxed ${textColor}">
+                    ${escapeHTML(b.reason)}
+                  </p>
+                </div>
+              `;
+            })()}
+
+            ${cardRec.items.length > 1 ? `
+              <div class="mt-3 space-y-2">
+                ${cardRec.items.slice(1).map(item => `
+                  <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="w-3 h-3 rounded-full shrink-0 border border-black/10" style="background-color:${escapeHTML(item.card.color || '#4f46e5')}"></span>
+                      <span class="text-xs font-semibold text-slate-800 truncate">${escapeHTML(item.card.nombre)}</span>
+                      <span class="text-[11px] text-slate-500 shrink-0">(Corte día ${item.corte})</span>
+                    </div>
+                    <span class="text-[11px] font-medium text-slate-600 shrink-0">
+                      ${item.statusType === 'cerca_corte' ? 'Cerca de corte' : `Faltan ${item.daysUntilCut}d`}
+                    </span>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+          `}
+        </section>
+
+        <!-- Bloque 3: Resumen Rápido de Tareas, Mandado y Deudas a Meses -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- Resumen Tareas -->
+          <div onclick="switchTab('tareas')" class="cursor-pointer bg-white rounded-3xl p-4 shadow-soft border border-slate-200/70 hover:border-indigo-300 active:scale-[0.99] transition">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Tareas de casa</span>
+              <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">${pendingTasks.length} pend.</span>
+            </div>
+            ${pendingTasks.length === 0 ? `
+              <p class="text-xs text-slate-500">¡Todo al día en casa!</p>
+            ` : `
+              <ul class="space-y-1.5">
+                ${pendingTasks.slice(0, 3).map(t => `
+                  <li class="text-xs font-medium text-slate-700 flex items-center gap-2 truncate">
+                    <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0"></span>
+                    <span class="truncate">${escapeHTML(t.titulo)}</span>
+                  </li>
+                `).join('')}
+              </ul>
+            `}
+          </div>
+
+          <!-- Resumen Mandado -->
+          <div onclick="switchTab('mandado')" class="cursor-pointer bg-white rounded-3xl p-4 shadow-soft border border-slate-200/70 hover:border-emerald-300 active:scale-[0.99] transition">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">Mandado</span>
+              <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">${pendingMandado.length} faltar</span>
+            </div>
+            ${pendingMandado.length === 0 ? `
+              <p class="text-xs text-slate-500">No hay pendientes en el mandado.</p>
+            ` : `
+              <ul class="space-y-1.5">
+                ${pendingMandado.slice(0, 3).map(m => `
+                  <li class="text-xs font-medium text-slate-700 flex items-center justify-between gap-2">
+                    <span class="truncate">${escapeHTML(m.nombre)}</span>
+                    ${m.cantidad ? `<span class="text-[11px] text-slate-400 shrink-0">${escapeHTML(m.cantidad)}</span>` : ''}
+                  </li>
+                `).join('')}
+              </ul>
+            `}
+          </div>
+        </section>
+
+        ${activeMSI.length > 0 ? `
+          <section onclick="switchTab('tarjetas')" class="cursor-pointer bg-white rounded-3xl p-4 shadow-soft border border-slate-200/70 hover:border-slate-300 transition">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Deudas a meses activas</h3>
+                <p class="text-sm font-bold text-slate-900 mt-0.5">${activeMSI.length} ${activeMSI.length === 1 ? 'plan en curso' : 'planes en curso'}</p>
+              </div>
+              <span class="text-xs font-semibold text-indigo-600">Ver detalle →</span>
+            </div>
+          </section>
+        ` : ''}
+      `;
+    }
+
+    // --------------------------------------------------------------------------
+    // 2. VISTA TAREAS DE CASA
+    // --------------------------------------------------------------------------
+
+    function renderTareasTab() {
+      const tareas = state.data.tareas;
+      const pendingCount = tareas.filter(t => !t.completada).length;
+      const doneCount = tareas.filter(t => t.completada).length;
+
+      const filtered = tareas.filter(t => {
+        if (state.tareasFilter === 'pendientes') return !t.completada;
+        if (state.tareasFilter === 'cumplidas') return t.completada;
+        return true;
+      });
+
+      const priorityBadge = (prio) => {
+        if (prio === 'alta') return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">Alta</span>`;
+        if (prio === 'baja') return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Baja</span>`;
+        return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Media</span>`;
+      };
+
+      return `
+        <!-- Formulario rápido para agregar tarea -->
+        <section class="bg-white rounded-3xl p-4 shadow-soft border border-slate-200/70">
+          <h2 class="text-sm font-bold text-slate-900 mb-3">Nueva tarea de casa</h2>
+          <form onsubmit="addTarea(event)" class="space-y-2.5">
+            <input
+              id="tarea-titulo"
+              type="text"
+              required
+              placeholder="Ej. Trapear sala, lavar baños..."
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+            />
+            <div class="grid grid-cols-2 gap-2">
+              <input
+                id="tarea-espacio"
+                type="text"
+                placeholder="Espacio (opcional, ej. Cocina)"
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+              />
+              <select
+                id="tarea-prioridad"
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white">
+                <option value="media">Prioridad: Media</option>
+                <option value="alta">Prioridad: Alta</option>
+                <option value="baja">Prioridad: Baja</option>
+              </select>
+            </div>
+            <input
+              id="tarea-nota"
+              type="text"
+              placeholder="Nota o recordatorio extra (opcional)"
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+            />
+            <button
+              type="submit"
+              class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-bold shadow-sm transition">
+              + Agregar tarea
+            </button>
+          </form>
+        </section>
+
+        <!-- Filtros de estado y acciones -->
+        <section class="flex flex-wrap items-center justify-between gap-2">
+          <div class="inline-flex p-1 rounded-2xl bg-slate-200/70">
+            <button type="button" onclick="setTareasFilter('pendientes')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${state.tareasFilter === 'pendientes' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'}">
+              Pendientes (${pendingCount})
+            </button>
+            <button type="button" onclick="setTareasFilter('cumplidas')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${state.tareasFilter === 'cumplidas' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'}">
+              Cumplidas (${doneCount})
+            </button>
+            <button type="button" onclick="setTareasFilter('todas')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${state.tareasFilter === 'todas' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'}">
+              Todas (${tareas.length})
+            </button>
+          </div>
+
+          ${doneCount > 0 ? `
+            <button type="button" onclick="clearCompletedTareas()" class="text-xs font-semibold text-rose-600 hover:underline px-2 py-1">
+              Limpiar cumplidas
+            </button>
+          ` : ''}
+        </section>
+
+        <!-- Lista de tareas -->
+        <section class="space-y-2.5">
+          ${filtered.length === 0 ? `
+            <div class="bg-white rounded-3xl p-6 text-center border border-slate-200/70">
+              <p class="text-sm font-medium text-slate-500">No hay tareas en esta vista.</p>
+            </div>
+          ` : filtered.map(t => `
+            <div class="bg-white rounded-2xl p-3.5 shadow-soft border border-slate-200/70 flex items-start justify-between gap-3 transition ${t.completada ? 'opacity-75' : ''}">
+              <button
+                type="button"
+                onclick="toggleTarea('${t.id}')"
+                aria-label="Cambiar estado de tarea"
+                class="mt-0.5 w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition active:scale-90 ${t.completada ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 hover:border-indigo-500'}">
+                ${t.completada ? `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>` : ''}
+              </button>
+
+              <div class="flex-1 min-w-0" onclick="toggleTarea('${t.id}')">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <p class="text-sm font-semibold ${t.completada ? 'line-through text-slate-400' : 'text-slate-900'}">
+                    ${escapeHTML(t.titulo)}
+                  </p>
+                  ${!t.completada ? priorityBadge(t.prioridad) : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Cumplida</span>`}
+                </div>
+                <div class="flex items-center gap-2 flex-wrap mt-1">
+                  ${t.espacio ? `<span class="text-[11px] font-medium text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md">${escapeHTML(t.espacio)}</span>` : ''}
+                  ${t.nota ? `<span class="text-xs text-slate-500">${escapeHTML(t.nota)}</span>` : ''}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onclick="deleteTarea('${t.id}')"
+                aria-label="Eliminar tarea"
+                class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                </svg>
+              </button>
+            </div>
+          `).join('')}
+        </section>
+      `;
+    }
+
+    function addTarea(e) {
+      e.preventDefault();
+      const tituloEl = document.getElementById('tarea-titulo');
+      const espacioEl = document.getElementById('tarea-espacio');
+      const prioEl = document.getElementById('tarea-prioridad');
+      const notaEl = document.getElementById('tarea-nota');
+
+      const titulo = tituloEl.value.trim();
+      if (!titulo) return;
+
+      state.data.tareas.unshift({
+        id: generateId('tar'),
+        titulo,
+        espacio: espacioEl.value.trim(),
+        prioridad: prioEl.value || 'media',
+        nota: notaEl.value.trim(),
+        completada: false,
+        creadaEn: toISODateLocal(getTodayDate())
+      });
+
+      saveState();
+      render();
+      showToast('Tarea agregada', 'success');
+    }
+
+    function toggleTarea(id) {
+      const item = state.data.tareas.find(t => t.id === id);
+      if (!item) return;
+      item.completada = !item.completada;
+      saveState();
+      render();
+      showToast(item.completada ? 'Tarea marcada como cumplida' : 'Tarea marcada como pendiente', 'info');
+    }
+
+    function deleteTarea(id) {
+      state.data.tareas = state.data.tareas.filter(t => t.id !== id);
+      saveState();
+      render();
+      showToast('Tarea eliminada', 'info');
+    }
+
+    function setTareasFilter(filter) {
+      state.tareasFilter = filter;
+      render();
+    }
+
+    function clearCompletedTareas() {
+      state.data.tareas = state.data.tareas.filter(t => !t.completada);
+      saveState();
+      render();
+      showToast('Tareas cumplidas eliminadas', 'info');
+    }
+
+    // --------------------------------------------------------------------------
+    // 3. VISTA MANDADO E INVENTARIO (CON PESTAÑAS INTERNAS)
+    // --------------------------------------------------------------------------
+
+    function renderMandadoTab() {
+      const faltaCount = state.data.mandado.filter(m => !m.comprado).length;
+      const invCount = state.data.inventario.length;
+
+      return `
+        <!-- Selector de pestañas internas: Falta comprar | Inventario -->
+        <div class="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-slate-200/75">
+          <button
+            type="button"
+            onclick="setMandadoSubTab('falta')"
+            class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition ${state.mandadoSubTab === 'falta' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'}">
+            <span>Falta comprar</span>
+            <span class="px-2 py-0.5 rounded-full text-[11px] ${state.mandadoSubTab === 'falta' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-300/70 text-slate-700'}">${faltaCount}</span>
+          </button>
+
+          <button
+            type="button"
+            onclick="setMandadoSubTab('inventario')"
+            class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition ${state.mandadoSubTab === 'inventario' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'}">
+            <span>Inventario</span>
+            <span class="px-2 py-0.5 rounded-full text-[11px] ${state.mandadoSubTab === 'inventario' ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-300/70 text-slate-700'}">${invCount}</span>
+          </button>
+        </div>
+
+        ${state.mandadoSubTab === 'falta' ? renderFaltaComprarSubTab() : renderInventarioSubTab()}
+      `;
+    }
+
+    function renderFaltaComprarSubTab() {
+      const items = state.data.mandado;
+      const pendientes = items.filter(i => !i.comprado);
+      const comprados = items.filter(i => i.comprado);
+
+      return `
+        <section class="bg-white rounded-3xl p-4 shadow-soft border border-slate-200/70">
+          <h2 class="text-sm font-bold text-slate-900 mb-3">Agregar artículo al mandado</h2>
+          <form onsubmit="addMandadoItem(event)" class="flex flex-col sm:flex-row gap-2">
+            <input
+              id="mandado-nombre"
+              type="text"
+              required
+              placeholder="Ej. Leche, pan, jabón..."
+              class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white"
+            />
+            <input
+              id="mandado-cantidad"
+              type="text"
+              placeholder="Cant. (ej. 2 L)"
+              class="sm:w-32 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white"
+            />
+            <button
+              type="submit"
+              class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-sm font-bold shadow-sm transition shrink-0">
+              + Agregar
+            </button>
+          </form>
+        </section>
+
+        <section class="space-y-2.5">
+          <div class="flex items-center justify-between px-1">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Por comprar (${pendientes.length})</h3>
+            ${comprados.length > 0 ? `
+              <button type="button" onclick="clearCompradosMandado()" class="text-xs font-semibold text-rose-600 hover:underline">
+                Quitar comprados (${comprados.length})
+              </button>
+            ` : ''}
+          </div>
+
+          ${items.length === 0 ? `
+            <div class="bg-white rounded-3xl p-6 text-center border border-slate-200/70">
+              <p class="text-sm text-slate-500">Tu lista de mandado está vacía.</p>
+            </div>
+          ` : items.map(item => `
+            <div class="bg-white rounded-2xl p-3.5 shadow-soft border border-slate-200/70 flex items-center justify-between gap-3 ${item.comprado ? 'opacity-65' : ''}">
+              <button
+                type="button"
+                onclick="toggleMandadoItem('${item.id}')"
+                class="flex items-center gap-3 flex-1 min-w-0 text-left active:scale-[0.99] transition">
+                <span class="w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 ${item.comprado ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300'}">
+                  ${item.comprado ? `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>` : ''}
+                </span>
+                <div class="min-w-0 flex-1">
+                  <p class="text-sm font-semibold truncate ${item.comprado ? 'line-through text-slate-400' : 'text-slate-900'}">
+                    ${escapeHTML(item.nombre)}
+                  </p>
+                  ${item.cantidad ? `<p class="text-xs text-slate-500">${escapeHTML(item.cantidad)}</p>` : ''}
+                </div>
+              </button>
+              <button
+                type="button"
+                onclick="deleteMandadoItem('${item.id}')"
+                aria-label="Eliminar artículo"
+                class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+          `).join('')}
+        </section>
+      `;
+    }
+
+    function renderInventarioSubTab() {
+      const inv = state.data.inventario;
+
+      return `
+        <section class="bg-white rounded-3xl p-4 shadow-soft border border-slate-200/70">
+          <h2 class="text-sm font-bold text-slate-900 mb-1">Inventario de casa</h2>
+          <p class="text-xs text-slate-500 mb-3">Registra lo que ya tienes en casa. Cuando algo se acabe, pásalo al mandado con un toque.</p>
+
+          <form onsubmit="addInventarioItem(event)" class="space-y-2.5">
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input
+                id="inv-nombre"
+                type="text"
+                required
+                placeholder="Ej. Papel higiénico, azúcar, jabón..."
+                class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+              />
+              <select
+                id="inv-estado"
+                class="sm:w-44 px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white">
+                <option value="Suficiente">Suficiente</option>
+                <option value="Queda poco">Queda poco</option>
+                <option value="Por terminarse">Por terminarse</option>
+                <option value="Agotado">Agotado</option>
+              </select>
+            </div>
+            <div class="flex gap-2">
+              <input
+                id="inv-nota"
+                type="text"
+                placeholder="Ubicación o cantidad (opcional)"
+                class="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+              />
+              <button
+                type="submit"
+                class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs sm:text-sm font-bold transition shrink-0">
+                + Guardar
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section class="space-y-2.5">
+          ${inv.length === 0 ? `
+            <div class="bg-white rounded-3xl p-6 text-center border border-slate-200/70">
+              <p class="text-sm text-slate-500">Aún no has agregado artículos a tu inventario.</p>
+            </div>
+          ` : inv.map(item => {
+            const isLow = item.estado === 'Agotado' || item.estado === 'Por terminarse' || item.estado === 'Queda poco';
+            const statusClass = item.estado === 'Agotado'
+              ? 'bg-rose-100 text-rose-700'
+              : isLow
+                ? 'bg-amber-100 text-amber-800'
+                : 'bg-emerald-100 text-emerald-700';
+
+            return `
+              <div class="bg-white rounded-2xl p-3.5 shadow-soft border border-slate-200/70 flex flex-col gap-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <h3 class="text-sm font-bold text-slate-900">${escapeHTML(item.nombre)}</h3>
+                      <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${statusClass}">${escapeHTML(item.estado || 'Suficiente')}</span>
+                    </div>
+                    ${item.nota ? `<p class="text-xs text-slate-500 mt-0.5">${escapeHTML(item.nota)}</p>` : ''}
+                  </div>
+                  <button
+                    type="button"
+                    onclick="deleteInventarioItem('${item.id}')"
+                    aria-label="Eliminar del inventario"
+                    class="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                    </svg>
+                  </button>
+                </div>
+
+                <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
+                  <select
+                    onchange="updateInventarioEstado('${item.id}', this.value)"
+                    aria-label="Cambiar estado en inventario"
+                    class="text-xs font-semibold px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700">
+                    <option value="Suficiente" ${item.estado === 'Suficiente' ? 'selected' : ''}>Estado: Suficiente</option>
+                    <option value="Queda poco" ${item.estado === 'Queda poco' ? 'selected' : ''}>Estado: Queda poco</option>
+                    <option value="Por terminarse" ${item.estado === 'Por terminarse' ? 'selected' : ''}>Estado: Por terminarse</option>
+                    <option value="Agotado" ${item.estado === 'Agotado' ? 'selected' : ''}>Estado: Agotado</option>
+                  </select>
+
+                  <button
+                    type="button"
+                    onclick="moveInventarioToMandado('${item.id}')"
+                    class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold transition">
+                    Se acabó → Pasar a mandado
+                  </button>
+                </div>
+              </div>
+            `;
+          })}
+        </section>
+      `;
+    }
+
+    function setMandadoSubTab(sub) {
+      state.mandadoSubTab = sub;
+      render();
+    }
+
+    function addMandadoItem(e) {
+      e.preventDefault();
+      const nombreEl = document.getElementById('mandado-nombre');
+      const cantEl = document.getElementById('mandado-cantidad');
+      const nombre = nombreEl.value.trim();
+      if (!nombre) return;
+
+      state.data.mandado.unshift({
+        id: generateId('man'),
+        nombre,
+        cantidad: cantEl.value.trim(),
+        comprado: false
+      });
+
+      saveState();
+      render();
+      showToast('Agregado a "Falta comprar"', 'success');
+    }
+
+    function toggleMandadoItem(id) {
+      const item = state.data.mandado.find(m => m.id === id);
+      if (!item) return;
+      item.comprado = !item.comprado;
+      saveState();
+      render();
+    }
+
+    function deleteMandadoItem(id) {
+      state.data.mandado = state.data.mandado.filter(m => m.id !== id);
+      saveState();
+      render();
+    }
+
+    function clearCompradosMandado() {
+      state.data.mandado = state.data.mandado.filter(m => !m.comprado);
+      saveState();
+      render();
+      showToast('Artículos comprados quitados de la lista', 'info');
+    }
+
+    function addInventarioItem(e) {
+      e.preventDefault();
+      const nombreEl = document.getElementById('inv-nombre');
+      const estadoEl = document.getElementById('inv-estado');
+      const notaEl = document.getElementById('inv-nota');
+      const nombre = nombreEl.value.trim();
+      if (!nombre) return;
+
+      state.data.inventario.unshift({
+        id: generateId('inv'),
+        nombre,
+        estado: estadoEl.value || 'Suficiente',
+        nota: notaEl.value.trim()
+      });
+
+      saveState();
+      render();
+      showToast('Guardado en inventario', 'success');
+    }
+
+    function updateInventarioEstado(id, nuevoEstado) {
+      const item = state.data.inventario.find(i => i.id === id);
+      if (!item) return;
+      item.estado = nuevoEstado;
+      saveState();
+      render();
+    }
+
+    /**
+     * Marca el artículo como "Agotado" en inventario y lo agrega a "Falta comprar"
+     * si aún no está pendiente ahí.
+     */
+    function moveInventarioToMandado(id) {
+      const item = state.data.inventario.find(i => i.id === id);
+      if (!item) return;
+
+      item.estado = 'Agotado';
+
+      const alreadyPending = state.data.mandado.some(
+        m => !m.comprado && m.nombre.trim().toLowerCase() === item.nombre.trim().toLowerCase()
+      );
+
+      if (!alreadyPending) {
+        state.data.mandado.unshift({
+          id: generateId('man'),
+          nombre: item.nombre,
+          cantidad: item.nota || '',
+          comprado: false
+        });
+      }
+
+      saveState();
+      render();
+      showToast(`"${item.nombre}" pasó a Falta comprar y se marcó Agotado`, 'success');
+    }
+
+    function deleteInventarioItem(id) {
+      state.data.inventario = state.data.inventario.filter(i => i.id !== id);
+      saveState();
+      render();
+    }
+
+    // --------------------------------------------------------------------------
+    // 4. VISTA RECIBOS POR PAGAR
+    // --------------------------------------------------------------------------
+
+    function renderRecibosTab(today) {
+      const defaultArrival = toISODateLocal(today);
+      const recibos = state.data.recibos;
+
+      return `
+        <!-- Formulario para registrar recibo -->
+        <section class="bg-white rounded-3xl p-4 shadow-soft border border-slate-200/70">
+          <h2 class="text-sm font-bold text-slate-900 mb-1">Registrar recibo por pagar</h2>
+          <p class="text-xs text-slate-500 mb-3">
+            El recordatorio aparecerá en Inicio y aquí desde la fecha en que llega hasta que venza el plazo o lo marques como pagado.
+          </p>
+
+          <form onsubmit="addRecibo(event)" class="space-y-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input
+                id="recibo-nombre"
+                type="text"
+                required
+                placeholder="Ej. Luz, Agua, Internet, Gas"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+              />
+              <input
+                id="recibo-monto"
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder="Monto (opcional, ej. 550)"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+              />
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="recibo-llegada" class="block text-[11px] font-semibold text-slate-600 mb-1">Fecha en que llega</label>
+                <input
+                  id="recibo-llegada"
+                  type="date"
+                  required
+                  value="${defaultArrival}"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+                />
+              </div>
+              <div>
+                <label for="recibo-dias" class="block text-[11px] font-semibold text-slate-600 mb-1">Días para pagar</label>
+                <input
+                  id="recibo-dias"
+                  type="number"
+                  min="1"
+                  max="90"
+                  required
+                  value="15"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+                />
+              </div>
+            </div>
+
+            <input
+              id="recibo-nota"
+              type="text"
+              placeholder="Nota o referencia (opcional)"
+              class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+            />
+
+            <button
+              type="submit"
+              class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-bold shadow-sm transition">
+              + Guardar recibo
+            </button>
+          </form>
+        </section>
+
+        <!-- Listado de recibos -->
+        <section class="space-y-2.5">
+          ${recibos.length === 0 ? `
+            <div class="bg-white rounded-3xl p-6 text-center border border-slate-200/70">
+              <p class="text-sm text-slate-500">No tienes recibos registrados aún.</p>
+            </div>
+          ` : recibos.map(r => {
+            const info = evaluateReceipt(r, today);
+            let cardStyle = 'bg-white border-slate-200/70';
+            let pillStyle = 'bg-slate-100 text-slate-700';
+
+            if (info.status === 'pagado') {
+              pillStyle = 'bg-emerald-100 text-emerald-800';
+            } else if (info.status === 'vencido') {
+              cardStyle = 'bg-rose-50/60 border-rose-200';
+              pillStyle = 'bg-rose-100 text-rose-800';
+            } else if (info.status === 'activo') {
+              cardStyle = 'bg-amber-50/60 border-amber-200';
+              pillStyle = 'bg-amber-100 text-amber-900';
+            } else if (info.status === 'programado') {
+              pillStyle = 'bg-sky-100 text-sky-800';
+            }
+
+            return `
+              <div class="rounded-3xl p-4 shadow-soft border ${cardStyle} space-y-3">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <h3 class="text-base font-bold text-slate-900">${escapeHTML(r.nombre)}</h3>
+                      <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${pillStyle}">${escapeHTML(info.label)}</span>
+                    </div>
+                    <p class="text-xs text-slate-600 mt-1">
+                      Llega: <strong class="font-semibold">${formatShortDateES(r.fechaLlegada)}</strong> · Plazo: <strong class="font-semibold">${r.diasParaPagar} días</strong>
+                      ${info.vencimiento ? `· Vence: <strong class="font-semibold">${formatShortDateES(toISODateLocal(info.vencimiento))}</strong>` : ''}
+                    </p>
+                    ${r.nota ? `<p class="text-xs text-slate-500 mt-0.5">${escapeHTML(r.nota)}</p>` : ''}
+                  </div>
+
+                  <div class="text-right shrink-0">
+                    ${r.monto ? `<p class="text-base font-extrabold text-slate-900">${formatMoney(r.monto)}</p>` : `<p class="text-xs text-slate-400">Sin monto</p>`}
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/60">
+                  <div class="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onclick="toggleReciboPagado('${r.id}')"
+                      class="px-3.5 py-2 rounded-xl text-xs font-bold active:scale-95 transition ${r.pagado ? 'bg-slate-200 text-slate-800 hover:bg-slate-300' : 'bg-emerald-600 text-white hover:bg-emerald-700'}">
+                      ${r.pagado ? 'Marcar pendiente' : 'Marcar pagado'}
+                    </button>
+                    <button
+                      type="button"
+                      onclick="renewReciboCycle('${r.id}')"
+                      class="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-bold active:scale-95 transition">
+                      Nuevo mes (+30d)
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onclick="deleteRecibo('${r.id}')"
+                    aria-label="Eliminar recibo"
+                    class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            `;
+          })}
+        </section>
+      `;
+    }
+
+    function addRecibo(e) {
+      e.preventDefault();
+      const nombre = document.getElementById('recibo-nombre').value.trim();
+      const montoVal = document.getElementById('recibo-monto').value;
+      const fechaLlegada = document.getElementById('recibo-llegada').value;
+      const diasParaPagar = parseInt(document.getElementById('recibo-dias').value, 10) || 15;
+      const nota = document.getElementById('recibo-nota').value.trim();
+
+      if (!nombre || !fechaLlegada) return;
+
+      state.data.recibos.unshift({
+        id: generateId('rec'),
+        nombre,
+        monto: montoVal ? parseFloat(montoVal) : null,
+        fechaLlegada,
+        diasParaPagar: Math.max(1, diasParaPagar),
+        pagado: false,
+        nota
+      });
+
+      saveState();
+      render();
+      showToast('Recibo guardado', 'success');
+    }
+
+    function toggleReciboPagado(id) {
+      const r = state.data.recibos.find(item => item.id === id);
+      if (!r) return;
+      r.pagado = !r.pagado;
+      saveState();
+      render();
+      showToast(r.pagado ? `"${r.nombre}" marcado como pagado` : `"${r.nombre}" marcado como pendiente`, 'success');
+    }
+
+    /**
+     * Avanza la fecha de llegada ~1 mes (30 días) y deja el recibo como pendiente
+     * para facilitar el siguiente ciclo mensual de pago.
+     */
+    function renewReciboCycle(id) {
+      const r = state.data.recibos.find(item => item.id === id);
+      if (!r) return;
+      const base = parseISODateLocal(r.fechaLlegada) || getTodayDate();
+      const nextDate = new Date(base.getFullYear(), base.getMonth() + 1, base.getDate());
+      r.fechaLlegada = toISODateLocal(nextDate);
+      r.pagado = false;
+      saveState();
+      render();
+      showToast(`Nuevo ciclo programado para ${formatShortDateES(r.fechaLlegada)}`, 'info');
+    }
+
+    function deleteRecibo(id) {
+      state.data.recibos = state.data.recibos.filter(r => r.id !== id);
+      saveState();
+      render();
+      showToast('Recibo eliminado', 'info');
+    }
+
+    // --------------------------------------------------------------------------
+    // 5. VISTA TARJETAS, CORTES, DEUDAS A MESES Y COMPRAS MENSUALES
+    // --------------------------------------------------------------------------
 
     function renderTarjetasTab() {
-      // Poblar selector de tarjetas para MSI
-      const selectCard = document.getElementById("msiTarjeta");
-      const prevSelected = selectCard.value;
-      if (!state.tarjetas.length) {
-        selectCard.innerHTML = `<option value="">Primero agrega una tarjeta arriba</option>`;
-      } else {
-        selectCard.innerHTML = state.tarjetas
-          .map(c => `<option value="${c.id}">${escapeHtml(c.nombre)} (Corte día ${c.corte})</option>`)
-          .join("");
-        if (prevSelected && state.tarjetas.some(c => c.id === prevSelected)) {
-          selectCard.value = prevSelected;
-        }
-      }
+      const today = getTodayDate();
+      const rec = getCardRecommendationForToday(today);
+      const tarjetas = state.data.tarjetas;
+      const deudas = state.data.deudasMeses;
 
-      // Calcular totales de MSI este mes vs saldo total diferido restante
-      let totalDiferidoRestante = 0;
-      let pagoMsiEsteMes = 0;
-      state.msi.forEach(plan => {
-        const st = getMsiStatsForYm(plan, currentYm);
-        pagoMsiEsteMes += st.cuota;
-        if (monthDiff(plan.inicio, currentYm) < Number(plan.meses)) {
-          totalDiferidoRestante += st.remainingBalance;
-        }
+      // Compras del mes seleccionado
+      const monthCompras = state.data.comprasMensuales.filter(c => c.mes === state.selectedMonth);
+      const monthTotal = monthCompras.reduce((acc, c) => acc + (Number(c.monto) || 0), 0);
+
+      // Agrupar compras del mes por tarjeta
+      const byCardMap = {};
+      monthCompras.forEach(c => {
+        const key = c.tarjetaNombre || 'General';
+        byCardMap[key] = (byCardMap[key] || 0) + (Number(c.monto) || 0);
       });
 
-      document.getElementById("cardsKpis").innerHTML = `
-        <div class="kpi">
-          <div class="kpi-label">Pago MSI este mes (${formatMonthLabel(currentYm)})</div>
-          <div class="kpi-val">${fmtMoney(pagoMsiEsteMes)}</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">Saldo total diferido restante</div>
-          <div class="kpi-val">${fmtMoney(totalDiferidoRestante)}</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">Planes MSI activos</div>
-          <div class="kpi-val">${state.msi.filter(m => monthDiff(m.inicio, currentYm) < Number(m.meses)).length}</div>
-        </div>
-      `;
-
-      // Render tarjetas
-      const box = document.getElementById("tarjetasList");
-      if (!state.tarjetas.length) {
-        box.innerHTML = `<div class="item-sub">Agrega tus tarjetas para ver cuál conviene usar según la fecha.</div>`;
-      } else {
-        box.innerHTML = state.tarjetas.map(c => {
-          const st = cardStatusForDate(c, todayIso);
-          const cardPlans = state.msi.filter(m => m.tarjetaId === c.id);
-          const cuotaMes = cardPlans.reduce((s, p) => s + getMsiStatsForYm(p, currentYm).cuota, 0);
-          const saldoDif = cardPlans.reduce((s, p) => {
-            if (monthDiff(p.inicio, currentYm) < Number(p.meses)) {
-              return s + getMsiStatsForYm(p, currentYm).remainingBalance;
-            }
-            return s;
-          }, 0);
-
-          return `
-            <div class="item">
-              <div>
-                <div class="item-title">${escapeHtml(c.nombre)}</div>
-                <div class="item-sub">Corte: día ${c.corte} · Límite de pago: día ${c.limite}${c.nota ? " · " + escapeHtml(c.nota) : ""}</div>
-                <div class="item-sub">MSI este mes: <strong>${fmtMoney(cuotaMes)}</strong> · Diferido restante: <strong>${fmtMoney(saldoDif)}</strong></div>
-                <div class="item-sub">${st.desc}</div>
-                <span class="pill pill-${st.type}">${st.label}</span>
-              </div>
-              <div class="item-actions">
-                <button class="btn-danger btn-sm" onclick="deleteTarjeta('${c.id}')">Borrar</button>
-              </div>
+      return `
+        <!-- Sección A: Tarjetas de Crédito con Color Personalizable y Día de Corte -->
+        <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-slate-900">Mis tarjetas y fechas de corte</h2>
+              <p class="text-xs text-slate-500">Color visual personalizado y sugerencia según fecha</p>
             </div>
-          `;
-        }).join("");
-      }
+            <button
+              type="button"
+              onclick="openCardModal()"
+              class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-bold shadow-sm transition shrink-0">
+              + Nueva tarjeta
+            </button>
+          </div>
 
-      // Render compras a meses
-      const msiBox = document.getElementById("msiList");
-      if (!state.msi.length) {
-        msiBox.innerHTML = `<div class="item-sub">No tienes compras a MSI registradas todavía.</div>`;
-      } else {
-        msiBox.innerHTML = state.msi.map(plan => {
-          const card = state.tarjetas.find(c => c.id === plan.tarjetaId);
-          const cardName = card ? card.nombre : "Tarjeta eliminada";
-          const st = getMsiStatsForYm(plan, currentYm);
-          const mensualidad = Number(plan.montoTotal) / Number(plan.meses);
-          const finished = monthDiff(plan.inicio, currentYm) >= Number(plan.meses);
+          ${tarjetas.length === 0 ? `
+            <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 text-center">
+              <p class="text-xs sm:text-sm text-slate-600">Agrega tus tarjetas para ver sus colores, días de corte y cuál usar hoy.</p>
+            </div>
+          ` : `
+            <div class="space-y-3">
+              ${tarjetas.map(card => {
+                const bgHex = card.color || '#4f46e5';
+                const light = isLightColor(bgHex);
+                const textCls = light ? 'text-slate-900' : 'text-white';
+                const subCls = light ? 'text-slate-700' : 'text-white/80';
+                const evalItem = rec.items.find(i => i.card.id === card.id);
+                const isBest = rec.bestCard && rec.bestCard.card.id === card.id;
 
-          return `
-            <div class="item ${finished ? "done" : ""}">
-              <div>
-                <div class="item-title">${escapeHtml(plan.concepto)} — ${fmtMoney(plan.montoTotal)} (${plan.meses} MSI)</div>
-                <div class="item-sub">Tarjeta: <strong>${escapeHtml(cardName)}</strong> · Mensualidad: <strong>${fmtMoney(mensualidad)}</strong> · Inicio: ${formatMonthLabel(plan.inicio)}</div>
-                <span class="pill ${finished ? "pill-ok" : "pill-info"}">
-                  ${finished ? "Concluido" : `Quedan ${st.remainingMonths} mes(es) · Restan ${fmtMoney(st.remainingBalance)}`}
+                return `
+                  <div class="rounded-2xl p-4 shadow-card transition relative" style="background-color: ${escapeHTML(bgHex)};">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                          <h3 class="text-base font-extrabold ${textCls}">${escapeHTML(card.nombre)}</h3>
+                          ${isBest ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-black/20 ${textCls}">Usar hoy</span>` : ''}
+                        </div>
+                        <p class="text-xs font-semibold mt-1 ${subCls}">
+                          Día de corte: <strong class="${textCls}">${card.diaCorte}</strong>
+                          ${card.limite ? ` · Límite: <strong class="${textCls}">${formatMoney(card.limite)}</strong>` : ''}
+                        </p>
+                      </div>
+
+                      <div class="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onclick="openCardModal('${card.id}')"
+                          class="px-2.5 py-1.5 rounded-xl bg-black/15 hover:bg-black/25 ${textCls} text-xs font-bold transition">
+                          Editar / Color
+                        </button>
+                        <button
+                          type="button"
+                          onclick="deleteCard('${card.id}')"
+                          aria-label="Eliminar tarjeta"
+                          class="p-1.5 rounded-xl bg-black/15 hover:bg-black/25 ${textCls} transition">
+                          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+
+                    ${evalItem ? `
+                      <p class="text-xs mt-2.5 pt-2.5 border-t border-black/10 ${textCls}">
+                        ${escapeHTML(evalItem.reason)}
+                      </p>
+                    ` : ''}
+                    ${card.nota ? `
+                      <p class="text-[11px] mt-1 ${subCls}">${escapeHTML(card.nota)}</p>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </section>
+
+        <!-- Sección B: Saldo Mensual / Compras del Mes -->
+        <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-slate-900">Compras y saldo del mes</h2>
+              <p class="text-xs text-slate-500">Agrega compras mensuales a tu saldo acumulado</p>
+            </div>
+            <input
+              type="month"
+              value="${escapeHTML(state.selectedMonth)}"
+              onchange="changeSelectedMonth(this.value)"
+              aria-label="Seleccionar mes"
+              class="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800"
+            />
+          </div>
+
+          <div class="rounded-2xl bg-slate-900 text-white p-3.5 flex items-center justify-between">
+            <div>
+              <span class="text-[11px] text-slate-300 block">Total acumulado en ${escapeHTML(formatYearMonthES(state.selectedMonth))}</span>
+              <span class="text-xl font-extrabold">${formatMoney(monthTotal)}</span>
+            </div>
+            <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-white/15">
+              ${monthCompras.length} ${monthCompras.length === 1 ? 'compra' : 'compras'}
+            </span>
+          </div>
+
+          ${Object.keys(byCardMap).length > 0 ? `
+            <div class="flex flex-wrap gap-2">
+              ${Object.entries(byCardMap).map(([cName, sum]) => `
+                <span class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-slate-100 text-slate-800 border border-slate-200/70">
+                  ${escapeHTML(cName)}: <strong>${formatMoney(sum)}</strong>
                 </span>
-              </div>
-              <div class="item-actions">
-                <button class="btn-danger btn-sm" onclick="deleteItem('msi', '${plan.id}')">Borrar</button>
-              </div>
+              `).join('')}
             </div>
-          `;
-        }).join("");
-      }
+          ` : ''}
 
-      // Render proyección a 12 meses
-      renderMsiProjection();
-    }
+          <form onsubmit="addMonthlyPurchase(event)" class="space-y-2 pt-1">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <select
+                id="compra-tarjeta"
+                class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-800">
+                ${tarjetas.length > 0
+                  ? tarjetas.map(c => `<option value="${escapeHTML(c.nombre)}">${escapeHTML(c.nombre)}</option>`).join('')
+                  : `<option value="Tarjeta General">Tarjeta General</option>`
+                }
+              </select>
+              <input
+                id="compra-monto"
+                type="number"
+                step="0.01"
+                min="0.01"
+                required
+                placeholder="Monto de la compra ($)"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400"
+              />
+            </div>
+            <div class="flex gap-2">
+              <input
+                id="compra-concepto"
+                type="text"
+                placeholder="Concepto (ej. Súper, gasolina, farmacia)"
+                class="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400"
+              />
+              <button
+                type="submit"
+                class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs sm:text-sm font-bold transition shrink-0">
+                + Sumar al mes
+              </button>
+            </div>
+          </form>
 
-    function renderMsiProjection() {
-      const projBox = document.getElementById("msiProjectionBox");
-      if (!state.msi.length) {
-        projBox.innerHTML = `<div class="item-sub">Agrega una compra a MSI para ver la proyección de los próximos 12 meses.</div>`;
-        return;
-      }
+          ${monthCompras.length > 0 ? `
+            <div class="divide-y divide-slate-100 border-t border-slate-100 pt-2">
+              ${monthCompras.map(c => `
+                <div class="py-2 flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <p class="text-xs sm:text-sm font-semibold text-slate-800 truncate">
+                      ${escapeHTML(c.concepto || 'Compra del mes')}
+                    </p>
+                    <p class="text-[11px] text-slate-500">${escapeHTML(c.tarjetaNombre || 'General')}</p>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <span class="text-xs sm:text-sm font-bold text-slate-900">${formatMoney(c.monto)}</span>
+                    <button type="button" onclick="deleteMonthlyPurchase('${c.id}')" class="text-slate-400 hover:text-rose-600 p-1">
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+        </section>
 
-      const months12 = Array.from({ length: 12 }, (_, i) => addMonthsYm(currentYm, i));
-      const rows = months12.map((ym, index) => {
-        let totalMes = 0;
-        let detallePartes = [];
+        <!-- Sección C: Deudas a Meses (Meses sin intereses / Planes a meses) -->
+        <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-slate-900">Deudas a meses</h2>
+              <p class="text-xs text-slate-500">Controla mensualidades, pagos realizados o si ya se liquidó</p>
+            </div>
+            <button
+              type="button"
+              onclick="openDeudaMesModal()"
+              class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-xs font-bold transition shrink-0">
+              + Deuda a meses
+            </button>
+          </div>
 
-        state.tarjetas.forEach(card => {
-          const subtotalCard = state.msi
-            .filter(m => m.tarjetaId === card.id)
-            .reduce((acc, plan) => acc + getMsiStatsForYm(plan, ym).cuota, 0);
-          if (subtotalCard > 0) {
-            totalMes += subtotalCard;
-            detallePartes.push(`${card.nombre}: ${fmtMoney(subtotalCard)}`);
-          }
-        });
+          ${deudas.length === 0 ? `
+            <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 text-center">
+              <p class="text-xs sm:text-sm text-slate-600">No tienes compras o deudas a meses registradas.</p>
+            </div>
+          ` : `
+            <div class="space-y-3">
+              ${deudas.map(d => {
+                const totales = Math.max(1, parseInt(d.mesesTotales, 10) || 1);
+                const pagados = Math.min(totales, Math.max(0, parseInt(d.mesesPagados, 10) || 0));
+                const isPaidOff = d.pagada || pagados >= totales;
+                const pct = isPaidOff ? 100 : Math.round((pagados / totales) * 100);
+                const mensualidad = (Number(d.montoTotal) || 0) / totales;
+                const restante = isPaidOff ? 0 : Math.max(0, (Number(d.montoTotal) || 0) - (mensualidad * pagados));
+                const linkedCard = tarjetas.find(c => c.id === d.tarjetaId);
 
-        // Incluir planes cuya tarjeta fue borrada
-        const orphanPlans = state.msi.filter(m => !state.tarjetas.some(c => c.id === m.tarjetaId));
-        if (orphanPlans.length) {
-          const orphanSum = orphanPlans.reduce((acc, plan) => acc + getMsiStatsForYm(plan, ym).cuota, 0);
-          if (orphanSum > 0) {
-            totalMes += orphanSum;
-            detallePartes.push(`Otras: ${fmtMoney(orphanSum)}`);
-          }
-        }
+                return `
+                  <div class="rounded-2xl p-4 border ${isPaidOff ? 'bg-emerald-50/50 border-emerald-200' : 'bg-slate-50/70 border-slate-200/80'} space-y-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                          <h3 class="text-sm font-bold text-slate-900">${escapeHTML(d.concepto)}</h3>
+                          ${isPaidOff
+                            ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Ya pagada</span>`
+                            : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">${pagados}/${totales} meses</span>`
+                          }
+                        </div>
+                        <p class="text-xs text-slate-600 mt-0.5">
+                          Total: <strong>${formatMoney(d.montoTotal)}</strong> · Mensualidad aprox.: <strong>${formatMoney(mensualidad)}</strong>
+                          ${linkedCard ? ` · <span class="font-semibold" style="color:${escapeHTML(linkedCard.color)}">${escapeHTML(linkedCard.nombre)}</span>` : ''}
+                        </p>
+                      </div>
+                      <div class="text-right shrink-0">
+                        <span class="text-[11px] text-slate-500 block">Restante</span>
+                        <span class="text-sm font-extrabold ${isPaidOff ? 'text-emerald-700' : 'text-slate-900'}">${formatMoney(restante)}</span>
+                      </div>
+                    </div>
 
-        // Saldo diferido que quedará al cierre de ese mes (después de pagar la cuota de ese mes)
-        let saldoDiferidoCierreMes = 0;
-        state.msi.forEach(plan => {
-          const idx = monthDiff(plan.inicio, ym);
-          const meses = Number(plan.meses) || 1;
-          const mensualidad = (Number(plan.montoTotal) || 0) / meses;
-          if (idx < 0) {
-            saldoDiferidoCierreMes += Number(plan.montoTotal) || 0;
-          } else if (idx < meses) {
-            const cuotasRestantesTrasEsteMes = Math.max(0, meses - (idx + 1));
-            saldoDiferidoCierreMes += mensualidad * cuotasRestantesTrasEsteMes;
-          }
-        });
+                    <!-- Barra de progreso -->
+                    <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                      <div class="h-full rounded-full transition-all ${isPaidOff ? 'bg-emerald-500' : 'bg-indigo-600'}" style="width: ${pct}%"></div>
+                    </div>
 
-        return `
-          <tr>
-            <td><strong>${index === 0 ? "Mes 1 (Actual)" : `Mes ${index + 1}`}</strong><br><span class="item-sub">${formatMonthLabel(ym)}</span></td>
-            <td><strong>${fmtMoney(totalMes)}</strong></td>
-            <td>${fmtMoney(saldoDiferidoCierreMes)}</td>
-            <td class="item-sub">${detallePartes.length ? escapeHtml(detallePartes.join(" · ")) : "Sin cargos MSI"}</td>
-          </tr>
-        `;
-      }).join("");
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <div class="flex items-center gap-2">
+                        ${!isPaidOff ? `
+                          <button
+                            type="button"
+                            onclick="registrarMesPagado('${d.id}')"
+                            class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-bold transition">
+                            +1 mes pagado
+                          </button>
+                        ` : ''}
+                        <button
+                          type="button"
+                          onclick="toggleDeudaPagadaCompleta('${d.id}')"
+                          class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold transition">
+                          ${isPaidOff ? 'Reabrir deuda' : 'Marcar ya pagada'}
+                        </button>
+                      </div>
 
-      projBox.innerHTML = `
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Mes</th>
-                <th>Pago MSI del mes</th>
-                <th>Saldo diferido al cierre</th>
-                <th>Desglose por tarjeta</th>
-              </tr>
-            </thead>
-            <tbody>${rows}</tbody>
-          </table>
-        </div>
+                      <button
+                        type="button"
+                        onclick="deleteDeudaMes('${d.id}')"
+                        aria-label="Eliminar deuda a meses"
+                        class="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                `;
+              })}
+            </div>
+          `}
+        </section>
       `;
     }
 
-    function escapeHtml(str) {
-      return String(str)
-        .replaceAll("&", "&amp;")
-        .replaceAll("<", "&lt;")
-        .replaceAll(">", "&gt;")
-        .replaceAll('"', "&quot;");
+    // Modal para crear o editar una tarjeta con selector de color visual
+    function openCardModal(cardId = null) {
+      const existing = cardId ? state.data.tarjetas.find(c => c.id === cardId) : null;
+      const currentColor = existing?.color || '#4f46e5';
+
+      openModal(`
+        <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="text-base font-bold text-slate-900">${existing ? 'Editar tarjeta' : 'Agregar tarjeta de crédito'}</h3>
+          <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">✕</button>
+        </div>
+
+        <form onsubmit="saveCardForm(event, '${existing ? existing.id : ''}')" class="p-5 space-y-4 overflow-y-auto">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nombre de la tarjeta</label>
+            <input
+              id="modal-card-nombre"
+              type="text"
+              required
+              value="${escapeHTML(existing?.nombre || '')}"
+              placeholder="Ej. BBVA Azul, Nu, Liverpool..."
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900"
+            />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Día de corte (1–31)</label>
+              <input
+                id="modal-card-corte"
+                type="number"
+                min="1"
+                max="31"
+                required
+                value="${existing?.diaCorte || 15}"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900"
+              />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Límite (opcional)</label>
+              <input
+                id="modal-card-limite"
+                type="number"
+                step="0.01"
+                min="0"
+                value="${existing?.limite || ''}"
+                placeholder="Ej. 25000"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900"
+              />
+            </div>
+          </div>
+
+          <!-- Selector de color visual -->
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-2">Color visual de la tarjeta</label>
+            <div class="flex flex-wrap items-center gap-2.5 mb-2.5">
+              ${CARD_COLOR_PRESETS.map(p => `
+                <button
+                  type="button"
+                  onclick="selectCardColor('${p.hex}')"
+                  title="${escapeHTML(p.name)}"
+                  class="w-8 h-8 rounded-full border-2 border-white shadow-sm ring-1 ring-slate-300 active:scale-90 transition"
+                  style="background-color: ${p.hex};">
+                </button>
+              `).join('')}
+            </div>
+            <div class="flex items-center gap-3">
+              <input
+                id="modal-card-color"
+                type="color"
+                value="${escapeHTML(currentColor)}"
+                oninput="updateCardColorPreview(this.value)"
+                class="w-12 h-10 rounded-xl border border-slate-200 cursor-pointer bg-white p-0.5"
+              />
+              <span id="modal-card-color-hex" class="text-xs font-mono font-semibold text-slate-600">${escapeHTML(currentColor)}</span>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Estrategia o nota de uso (opcional)</label>
+            <input
+              id="modal-card-nota"
+              type="text"
+              value="${escapeHTML(existing?.nota || '')}"
+              placeholder="Ej. Usar después del corte para súper"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900"
+            />
+          </div>
+
+          <div class="pt-2 flex gap-2">
+            <button type="button" onclick="closeModal()" class="flex-1 py-3 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold">
+              Cancelar
+            </button>
+            <button type="submit" class="flex-1 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm">
+              Guardar tarjeta
+            </button>
+          </div>
+        </form>
+      `);
     }
 
-    window.toggleCasa = (id) => {
-      const item = state.casa.find(x => x.id === id);
-      if (item) { item.done = !item.done; saveState(); }
-    };
+    function selectCardColor(hex) {
+      const colorInput = document.getElementById('modal-card-color');
+      if (colorInput) {
+        colorInput.value = hex;
+        updateCardColorPreview(hex);
+      }
+    }
 
-    window.togglePagado = (id) => {
-      const item = state.pagos.find(x => x.id === id);
-      if (item) { item.pagado = !item.pagado; saveState(); }
-    };
+    function updateCardColorPreview(hex) {
+      const hexLabel = document.getElementById('modal-card-color-hex');
+      if (hexLabel) hexLabel.textContent = hex;
+    }
 
-    window.deleteItem = (collection, id) => {
-      state[collection] = state[collection].filter(x => x.id !== id);
-      saveState();
-      showToast("Eliminado");
-    };
-
-    window.deleteTarjeta = (id) => {
-      state.tarjetas = state.tarjetas.filter(x => x.id !== id);
-      saveState();
-      showToast("Tarjeta eliminada");
-    };
-
-    document.querySelectorAll(".tab-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-        document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
-        btn.classList.add("active");
-        document.getElementById(`panel-${btn.dataset.tab}`).classList.add("active");
-      });
-    });
-
-    document.getElementById("selectedDate").addEventListener("change", (e) => {
-      if (e.target.value) { activeDate = e.target.value; renderAll(); }
-    });
-
-    document.getElementById("btnGoToday").addEventListener("click", () => {
-      activeDate = todayIso;
-      renderAll();
-    });
-
-    document.getElementById("casaFecha").value = todayIso;
-    document.getElementById("pagoVence").value = todayIso;
-    document.getElementById("msiInicio").value = currentYm;
-
-    document.getElementById("formCasa").addEventListener("submit", (e) => {
+    function saveCardForm(e, editId) {
       e.preventDefault();
-      state.casa.push({
-        id: crypto.randomUUID(),
-        titulo: document.getElementById("casaTitulo").value.trim(),
-        fecha: document.getElementById("casaFecha").value,
-        freq: document.getElementById("casaFreq").value,
-        nota: document.getElementById("casaNota").value.trim(),
-        done: false
-      });
-      e.target.reset();
-      document.getElementById("casaFecha").value = activeDate;
+      const nombre = document.getElementById('modal-card-nombre').value.trim();
+      const diaCorte = Math.min(31, Math.max(1, parseInt(document.getElementById('modal-card-corte').value, 10) || 1));
+      const limiteVal = document.getElementById('modal-card-limite').value;
+      const color = document.getElementById('modal-card-color').value || '#4f46e5';
+      const nota = document.getElementById('modal-card-nota').value.trim();
+
+      if (!nombre) return;
+
+      if (editId) {
+        const card = state.data.tarjetas.find(c => c.id === editId);
+        if (card) {
+          card.nombre = nombre;
+          card.diaCorte = diaCorte;
+          card.limite = limiteVal ? parseFloat(limiteVal) : null;
+          card.color = color;
+          card.nota = nota;
+        }
+        showToast('Tarjeta actualizada', 'success');
+      } else {
+        state.data.tarjetas.push({
+          id: generateId('crd'),
+          nombre,
+          diaCorte,
+          limite: limiteVal ? parseFloat(limiteVal) : null,
+          color,
+          nota
+        });
+        showToast('Tarjeta agregada', 'success');
+      }
+
       saveState();
-      showToast("Tarea guardada");
-    });
+      closeModal();
+      render();
+    }
 
-    document.getElementById("formPago").addEventListener("submit", (e) => {
-      e.preventDefault();
-      state.pagos.push({
-        id: crypto.randomUUID(),
-        tipo: document.getElementById("pagoTipo").value,
-        nombre: document.getElementById("pagoNombre").value.trim(),
-        monto: document.getElementById("pagoMonto").value,
-        vence: document.getElementById("pagoVence").value,
-        pagado: false
-      });
-      e.target.reset();
-      document.getElementById("pagoVence").value = todayIso;
+    function deleteCard(id) {
+      state.data.tarjetas = state.data.tarjetas.filter(c => c.id !== id);
       saveState();
-      showToast("Recibo/deuda guardado");
-    });
+      render();
+      showToast('Tarjeta eliminada', 'info');
+    }
 
-    document.getElementById("formTarjeta").addEventListener("submit", (e) => {
-      e.preventDefault();
-      state.tarjetas.push({
-        id: crypto.randomUUID(),
-        nombre: document.getElementById("cardNombre").value.trim(),
-        corte: Number(document.getElementById("cardCorte").value),
-        limite: Number(document.getElementById("cardLimite").value),
-        nota: document.getElementById("cardNota").value.trim()
-      });
-      e.target.reset();
+    function changeSelectedMonth(ym) {
+      if (!ym) return;
+      state.selectedMonth = ym;
       saveState();
-      showToast("Tarjeta guardada");
-    });
+      render();
+    }
 
-    document.getElementById("formMsi").addEventListener("submit", (e) => {
+    function addMonthlyPurchase(e) {
       e.preventDefault();
-      const tarjetaId = document.getElementById("msiTarjeta").value;
-      if (!tarjetaId) return showToast("Agrega una tarjeta primero");
+      const tarjetaNombre = document.getElementById('compra-tarjeta').value;
+      const monto = parseFloat(document.getElementById('compra-monto').value);
+      const concepto = document.getElementById('compra-concepto').value.trim();
 
-      state.msi.push({
-        id: crypto.randomUUID(),
+      if (isNaN(monto) || monto <= 0) return;
+
+      state.data.comprasMensuales.unshift({
+        id: generateId('cmp'),
+        mes: state.selectedMonth || getCurrentYearMonth(),
+        tarjetaNombre,
+        concepto,
+        monto
+      });
+
+      saveState();
+      render();
+      showToast('Compra agregada al saldo del mes', 'success');
+    }
+
+    function deleteMonthlyPurchase(id) {
+      state.data.comprasMensuales = state.data.comprasMensuales.filter(c => c.id !== id);
+      saveState();
+      render();
+      showToast('Compra eliminada', 'info');
+    }
+
+    // Modal para agregar deuda a meses
+    function openDeudaMesModal() {
+      const cards = state.data.tarjetas;
+      openModal(`
+        <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="text-base font-bold text-slate-900">Nueva deuda a meses</h3>
+          <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">✕</button>
+        </div>
+
+        <form onsubmit="saveDeudaMesForm(event)" class="p-5 space-y-3.5 overflow-y-auto">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Concepto o compra</label>
+            <input
+              id="modal-deuda-concepto"
+              type="text"
+              required
+              placeholder="Ej. Lavadora, celular, llantas..."
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900"
+            />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Monto total ($)</label>
+              <input
+                id="modal-deuda-total"
+                type="number"
+                step="0.01"
+                min="1"
+                required
+                placeholder="Ej. 6000"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900"
+              />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Plazo (meses)</label>
+              <input
+                id="modal-deuda-meses"
+                type="number"
+                min="1"
+                max="60"
+                required
+                value="6"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900"
+              />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Meses ya pagados</label>
+              <input
+                id="modal-deuda-pagados"
+                type="number"
+                min="0"
+                max="60"
+                value="0"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900"
+              />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Tarjeta (opcional)</label>
+              <select
+                id="modal-deuda-tarjeta"
+                class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800">
+                <option value="">Sin vincular</option>
+                ${cards.map(c => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.nombre)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <div class="pt-2 flex gap-2">
+            <button type="button" onclick="closeModal()" class="flex-1 py-3 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold">
+              Cancelar
+            </button>
+            <button type="submit" class="flex-1 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm">
+              Guardar deuda
+            </button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveDeudaMesForm(e) {
+      e.preventDefault();
+      const concepto = document.getElementById('modal-deuda-concepto').value.trim();
+      const montoTotal = parseFloat(document.getElementById('modal-deuda-total').value);
+      const mesesTotales = Math.max(1, parseInt(document.getElementById('modal-deuda-meses').value, 10) || 1);
+      const mesesPagados = Math.min(mesesTotales, Math.max(0, parseInt(document.getElementById('modal-deuda-pagados').value, 10) || 0));
+      const tarjetaId = document.getElementById('modal-deuda-tarjeta').value || '';
+
+      if (!concepto || isNaN(montoTotal) || montoTotal <= 0) return;
+
+      state.data.deudasMeses.unshift({
+        id: generateId('msi'),
+        concepto,
+        montoTotal,
+        mesesTotales,
+        mesesPagados,
         tarjetaId,
-        concepto: document.getElementById("msiConcepto").value.trim(),
-        montoTotal: Number(document.getElementById("msiMontoTotal").value),
-        meses: Number(document.getElementById("msiMeses").value),
-        inicio: document.getElementById("msiInicio").value
+        pagada: mesesPagados >= mesesTotales
       });
-      e.target.reset();
-      document.getElementById("msiInicio").value = currentYm;
+
       saveState();
-      showToast("Plan a meses guardado");
-    });
+      closeModal();
+      render();
+      showToast('Deuda a meses registrada', 'success');
+    }
 
-    document.getElementById("btnExportJson").addEventListener("click", () => {
-      const json = JSON.stringify(state, null, 2);
-      document.getElementById("backupBox").value = json;
-      const blob = new Blob([json], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `respaldo-recordatorios-${todayIso}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast("JSON descargado");
-    });
-
-    document.getElementById("btnCopyJson").addEventListener("click", async () => {
-      const json = JSON.stringify(state, null, 2);
-      document.getElementById("backupBox").value = json;
-      try {
-        await navigator.clipboard.writeText(json);
-        showToast("JSON copiado al portapapeles");
-      } catch {
-        showToast("JSON listo en el cuadro de texto");
+    function registrarMesPagado(id) {
+      const d = state.data.deudasMeses.find(item => item.id === id);
+      if (!d) return;
+      const totales = Math.max(1, parseInt(d.mesesTotales, 10) || 1);
+      d.mesesPagados = Math.min(totales, (parseInt(d.mesesPagados, 10) || 0) + 1);
+      if (d.mesesPagados >= totales) {
+        d.pagada = true;
       }
-    });
+      saveState();
+      render();
+      showToast(d.pagada ? '¡Deuda a meses liquidada por completo!' : `Mes pagado (${d.mesesPagados}/${totales})`, 'success');
+    }
 
-    document.getElementById("btnImportJson").addEventListener("click", () => {
-      const raw = document.getElementById("backupBox").value.trim();
-      if (!raw) return showToast("Pega un JSON primero");
+    function toggleDeudaPagadaCompleta(id) {
+      const d = state.data.deudasMeses.find(item => item.id === id);
+      if (!d) return;
+      const totales = Math.max(1, parseInt(d.mesesTotales, 10) || 1);
+      d.pagada = !d.pagada;
+      if (d.pagada) {
+        d.mesesPagados = totales;
+      } else if (d.mesesPagados >= totales) {
+        d.mesesPagados = Math.max(0, totales - 1);
+      }
+      saveState();
+      render();
+      showToast(d.pagada ? 'Marcada como ya pagada' : 'Deuda reabierta', 'info');
+    }
+
+    function deleteDeudaMes(id) {
+      state.data.deudasMeses = state.data.deudasMeses.filter(d => d.id !== id);
+      saveState();
+      render();
+      showToast('Deuda a meses eliminada', 'info');
+    }
+
+    // --------------------------------------------------------------------------
+    // 6. RESPALDO JSON, IMPORTACIÓN Y REINICIO
+    // --------------------------------------------------------------------------
+
+    function openBackupModal() {
+      const savedText = state.lastSavedAt
+        ? new Date(state.lastSavedAt).toLocaleString('es-MX')
+        : 'Guardado automático activo';
+
+      openModal(`
+        <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Respaldo y Ajustes</h3>
+            <p class="text-[11px] text-slate-500">Última actualización: ${escapeHTML(savedText)}</p>
+          </div>
+          <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">✕</button>
+        </div>
+
+        <div class="p-5 space-y-4 overflow-y-auto">
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 text-xs text-slate-600 leading-relaxed">
+            Tu información se guarda automáticamente en este navegador (<strong>localStorage</strong>). Exporta un archivo JSON de vez en cuando para tener copia de seguridad al cambiar de teléfono o limpiar caché.
+          </div>
+
+          <!-- Exportar JSON -->
+          <div class="space-y-2">
+            <button
+              type="button"
+              onclick="exportBackupJSON()"
+              class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-bold shadow-sm transition">
+              Exportar respaldo (JSON)
+            </button>
+          </div>
+
+          <!-- Importar JSON desde archivo o texto -->
+          <div class="space-y-2 pt-2 border-t border-slate-100">
+            <label class="block text-xs font-bold text-slate-700">Importar respaldo desde archivo (.json)</label>
+            <input
+              type="file"
+              accept=".json,application/json"
+              onchange="importBackupFile(event)"
+              class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-100 file:text-slate-800 hover:file:bg-slate-200"
+            />
+          </div>
+
+          <!-- Datos de ejemplo o borrar todo -->
+          <div class="pt-2 border-t border-slate-100 grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onclick="seedSampleData(true); closeModal();"
+              class="py-2.5 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold transition">
+              Cargar ejemplos
+            </button>
+            <button
+              type="button"
+              onclick="confirmClearAllData()"
+              class="py-2.5 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition">
+              Borrar todos los datos
+            </button>
+          </div>
+        </div>
+      `);
+    }
+
+    function exportBackupJSON() {
       try {
-        const parsed = JSON.parse(raw);
-        state = {
-          casa: Array.isArray(parsed.casa) ? parsed.casa : [],
-          pagos: Array.isArray(parsed.pagos) ? parsed.pagos : [],
-          tarjetas: Array.isArray(parsed.tarjetas) ? parsed.tarjetas : [],
-          msi: Array.isArray(parsed.msi) ? parsed.msi : []
+        const payload = {
+          app: 'HogarYTarjetas',
+          exportedAt: new Date().toISOString(),
+          data: state.data
         };
-        saveState();
-        showToast("Respaldo importado");
-      } catch {
-        showToast("JSON inválido");
+        const jsonStr = JSON.stringify(payload, null, 2);
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `respaldo-hogar-tarjetas-${toISODateLocal(getTodayDate())}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Respaldo JSON descargado', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('No se pudo generar el archivo de respaldo.', 'danger');
       }
-    });
+    }
 
-    document.getElementById("btnClearAll").addEventListener("click", () => {
-      if (confirm("¿Borrar todos los datos guardados en este navegador?")) {
-        state = { casa: [], pagos: [], tarjetas: [], msi: [] };
-        saveState();
-        showToast("Datos borrados");
+    function importBackupFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const incoming = parsed.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+
+          state.data = {
+            tareas: Array.isArray(incoming.tareas) ? incoming.tareas : [],
+            mandado: Array.isArray(incoming.mandado) ? incoming.mandado : [],
+            inventario: Array.isArray(incoming.inventario) ? incoming.inventario : [],
+            recibos: Array.isArray(incoming.recibos) ? incoming.recibos : [],
+            tarjetas: Array.isArray(incoming.tarjetas) ? incoming.tarjetas : [],
+            deudasMeses: Array.isArray(incoming.deudasMeses) ? incoming.deudasMeses : [],
+            comprasMensuales: Array.isArray(incoming.comprasMensuales) ? incoming.comprasMensuales : []
+          };
+
+          saveState();
+          closeModal();
+          render();
+          showToast('Respaldo importado con éxito', 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('El archivo JSON no es válido.', 'danger');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function confirmClearAllData() {
+      openModal(`
+        <div class="p-5 space-y-4">
+          <h3 class="text-base font-bold text-rose-700">¿Borrar toda la información?</h3>
+          <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            Se eliminarán tus tareas, mandado, inventario, recibos, tarjetas y deudas guardadas en este dispositivo. Esta acción no se puede deshacer.
+          </p>
+          <div class="flex gap-2.5 pt-1">
+            <button type="button" onclick="openBackupModal()" class="flex-1 py-3 rounded-xl bg-slate-100 text-slate-800 text-sm font-bold">
+              Cancelar
+            </button>
+            <button type="button" onclick="clearAllDataNow()" class="flex-1 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold">
+              Sí, borrar todo
+            </button>
+          </div>
+        </div>
+      `);
+    }
+
+    function clearAllDataNow() {
+      state.data = {
+        tareas: [],
+        mandado: [],
+        inventario: [],
+        recibos: [],
+        tarjetas: [],
+        deudasMeses: [],
+        comprasMensuales: []
+      };
+      saveState();
+      closeModal();
+      render();
+      showToast('Toda la información fue borrada', 'info');
+    }
+
+    // --------------------------------------------------------------------------
+    // CONTROL DE MODALES
+    // --------------------------------------------------------------------------
+
+    function openModal(innerHTML) {
+      const backdrop = document.getElementById('modal-backdrop');
+      const panel = document.getElementById('modal-panel');
+      if (!backdrop || !panel) return;
+      panel.innerHTML = innerHTML;
+      backdrop.classList.remove('hidden');
+    }
+
+    function closeModal() {
+      const backdrop = document.getElementById('modal-backdrop');
+      const panel = document.getElementById('modal-panel');
+      if (backdrop) backdrop.classList.add('hidden');
+      if (panel) panel.innerHTML = '';
+    }
+
+    function handleBackdropClick(e) {
+      if (e.target && e.target.id === 'modal-backdrop') {
+        closeModal();
       }
-    });
+    }
 
-    renderAll();
+    // --------------------------------------------------------------------------
+    // INICIALIZACIÓN DE LA APLICACIÓN
+    // --------------------------------------------------------------------------
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      render();
+    });
   </script>
 </body>
 </html>
