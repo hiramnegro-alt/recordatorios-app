@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Recordatorios, Recibos y Tarjetas</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #273549;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --border: rgba(148, 163, 184, 0.18);
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding-bottom: 40px;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px 10px;
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .date-badge {
+      font-size: 0.82rem;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+
+    nav.tabs {
+      display: flex;
+      gap: 6px;
+      margin-top: 10px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+
+    nav.tabs::-webkit-scrollbar { display: none; }
+
+    .tab-btn {
+      flex: 0 0 auto;
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #062033;
+      border-color: var(--accent);
+    }
+
+    main {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .card h2, .card h3 {
+      margin: 0 0 10px;
+      font-size: 1rem;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.92rem;
+    }
+
+    textarea {
+      min-height: 110px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #062033;
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 0.78rem;
+    }
+
+    .item {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
+    }
+
+    .item.done { opacity: 0.62; }
+    .item-title { font-weight: 700; font-size: 0.95rem; }
+    .item-sub { font-size: 0.82rem; color: var(--muted); margin-top: 3px; }
+    .item-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .pill {
+      display: inline-block;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      margin-top: 6px;
+    }
+
+    .pill-ok { background: rgba(34, 197, 94, 0.18); color: #86efac; }
+    .pill-warn { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+    .pill-danger { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+    .pill-info { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; }
+
+    .day-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .day-bar input[type="date"] {
+      width: auto;
+      min-width: 170px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0284c7;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 50;
+    }
+
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-top">
+      <h1>Recordatorios, Recibos y Tarjetas</h1>
+      <div class="date-badge" id="todayBadge"></div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="dia">Por día</button>
+      <button class="tab-btn" data-tab="casa">Casa</button>
+      <button class="tab-btn" data-tab="pagos">Recibos y deudas</button>
+      <button class="tab-btn" data-tab="tarjetas">Tarjetas</button>
+      <button class="tab-btn" data-tab="respaldo">Respaldo</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- PESTAÑA POR DÍA -->
+    <section id="panel-dia" class="panel active">
+      <div class="card">
+        <h2>Recordatorios por día</h2>
+        <div class="day-bar">
+          <label for="selectedDate" style="margin:0;">Ver fecha:</label>
+          <input type="date" id="selectedDate" />
+          <button class="btn-secondary btn-sm" id="btnGoToday">Ir a hoy</button>
+        </div>
+        <div class="item-sub" id="selectedDateSummary"></div>
+      </div>
+
+      <div class="card">
+        <h3>Agenda y recordatorios para esta fecha</h3>
+        <div id="dayRemindersList"></div>
+      </div>
+
+      <div class="card">
+        <h3>Estado de tarjetas en esta fecha</h3>
+        <div id="dayCardsList"></div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA CASA -->
+    <section id="panel-casa" class="panel">
+      <div class="card">
+        <h2>Nueva tarea o recordatorio de casa</h2>
+        <form id="formCasa">
+          <div class="grid-2">
+            <div>
+              <label for="casaTitulo">Tarea / Recordatorio</label>
+              <input id="casaTitulo" required placeholder="Ej. Lavar ropa, sacar basura, comprar gas" />
+            </div>
+            <div>
+              <label for="casaFecha">Fecha</label>
+              <input id="casaFecha" type="date" required />
+            </div>
+            <div>
+              <label for="casaFreq">Frecuencia</label>
+              <select id="casaFreq">
+                <option value="una-vez">Una sola vez</option>
+                <option value="diaria">Diaria</option>
+                <option value="semanal">Semanal (mismo día de semana)</option>
+                <option value="mensual">Mensual (mismo día del mes)</option>
+              </select>
+            </div>
+            <div>
+              <label for="casaNota">Nota (opcional)</label>
+              <input id="casaNota" placeholder="Ej. Revisar detergente" />
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn-primary" type="submit">Guardar tarea</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Tareas de la casa</h2>
+        <div id="casaList"></div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA RECIBOS Y DEUDAS -->
+    <section id="panel-pagos" class="panel">
+      <div class="card">
+        <h2>Nuevo recibo o deuda</h2>
+        <form id="formPago">
+          <div class="grid-2">
+            <div>
+              <label for="pagoTipo">Tipo</label>
+              <select id="pagoTipo">
+                <option value="recibo">Recibo por pagar</option>
+                <option value="deuda">Deuda</option>
+              </select>
+            </div>
+            <div>
+              <label for="pagoNombre">Concepto</label>
+              <input id="pagoNombre" required placeholder="Ej. Luz, agua, internet, préstamo" />
+            </div>
+            <div>
+              <label for="pagoMonto">Monto</label>
+              <input id="pagoMonto" type="number" step="0.01" min="0" placeholder="0.00" />
+            </div>
+            <div>
+              <label for="pagoVence">Fecha límite de pago</label>
+              <input id="pagoVence" type="date" required />
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn-primary" type="submit">Guardar recibo / deuda</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Recibos y deudas (con tiempo restante)</h2>
+        <div id="pagosList"></div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA TARJETAS -->
+    <section id="panel-tarjetas" class="panel">
+      <div class="card">
+        <h2>Agregar tarjeta de crédito</h2>
+        <form id="formTarjeta">
+          <div class="grid-2">
+            <div>
+              <label for="cardNombre">Nombre de la tarjeta</label>
+              <input id="cardNombre" required placeholder="Ej. Azul, Oro, Departamental" />
+            </div>
+            <div>
+              <label for="cardCorte">Día de corte (1 - 31)</label>
+              <input id="cardCorte" type="number" min="1" max="31" required placeholder="Ej. 15" />
+            </div>
+            <div>
+              <label for="cardLimite">Día límite de pago (1 - 31)</label>
+              <input id="cardLimite" type="number" min="1" max="31" required placeholder="Ej. 5" />
+            </div>
+            <div>
+              <label for="cardNota">Estrategia / Nota (opcional)</label>
+              <input id="cardNota" placeholder="Ej. Usar después del corte para 45 días" />
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn-primary" type="submit">Guardar tarjeta</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Estrategia de uso según fecha</h2>
+        <div id="tarjetasList"></div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA RESPALDO -->
+    <section id="panel-respaldo" class="panel">
+      <div class="card">
+        <h2>Guardar y mover datos entre dispositivos</h2>
+        <p class="item-sub">
+          Los datos se guardan automáticamente en este navegador (<code>localStorage</code>).
+          Para pasar tus datos a otro dispositivo o guardar una copia segura sin depender de tu cuenta de Google, copia o descarga el respaldo JSON.
+        </p>
+        <div class="btn-row">
+          <button class="btn-primary" id="btnExportJson">Descargar JSON</button>
+          <button class="btn-secondary" id="btnCopyJson">Copiar JSON</button>
+          <button class="btn-secondary" id="btnImportJson">Importar desde texto</button>
+          <button class="btn-danger" id="btnClearAll">Borrar todo</button>
+        </div>
+        <div style="margin-top:12px;">
+          <label for="backupBox">Respaldo JSON (pega aquí un respaldo para importar)</label>
+          <textarea id="backupBox" placeholder="Aquí aparecerá tu respaldo o pega un JSON previo para restaurar..."></textarea>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = "app_recordatorios_tarjetas_v1";
+
+    function toIsoDate(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+      const d = String(dateObj.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseIsoDate(iso) {
+      const [y, m, d] = iso.split("-").map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function daysBetween(fromIso, toIso) {
+      const msPerDay = 86400000;
+      const a = parseIsoDate(fromIso);
+      const b = parseIsoDate(toIso);
+      return Math.round((b - a) / msPerDay);
+    }
+
+    function formatHumanDate(iso) {
+      return parseIsoDate(iso).toLocaleDateString("es-MX", {
+        weekday: "long",
+        year: "numeric",
+        month: "short",
+        day: "numeric"
+      });
+    }
+
+    const todayIso = toIsoDate(new Date());
+
+    const defaultData = {
+      casa: [
+        { id: crypto.randomUUID(), titulo: "Revisar recibos pendientes", fecha: todayIso, freq: "semanal", nota: "", done: false }
+      ],
+      pagos: [],
+      tarjetas: []
+    };
+
+    let state = loadState();
+    let activeDate = todayIso;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(defaultData);
+        const parsed = JSON.parse(raw);
+        return {
+          casa: Array.isArray(parsed.casa) ? parsed.casa : [],
+          pagos: Array.isArray(parsed.pagos) ? parsed.pagos : [],
+          tarjetas: Array.isArray(parsed.tarjetas) ? parsed.tarjetas : []
+        };
+      } catch {
+        return structuredClone(defaultData);
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAll();
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 2000);
+    }
+
+    function occursOnDate(task, iso) {
+      if (task.fecha === iso) return true;
+      const base = parseIsoDate(task.fecha);
+      const target = parseIsoDate(iso);
+      if (target < base) return false;
+      if (task.freq === "diaria") return true;
+      if (task.freq === "semanal") return base.getDay() === target.getDay();
+      if (task.freq === "mensual") return base.getDate() === target.getDate();
+      return false;
+    }
+
+    function cardStatusForDate(card, iso) {
+      const d = parseIsoDate(iso).getDate();
+      const corte = Number(card.corte);
+      const limite = Number(card.limite);
+
+      // Si el día actual es justo después del corte (hasta 5 días después), es excelente momento para usarla
+      const diffAfterCorte = (d - corte + 31) % 31;
+      if (d === corte) {
+        return { label: "Hoy es día de corte", type: "warn", desc: "Revisa tu estado de cuenta; tras el corte inicia el nuevo ciclo." };
+      }
+      if (d === limite) {
+        return { label: "Hoy vence pago", type: "danger", desc: "Paga hoy o antes de tu límite para evitar intereses." };
+      }
+      if (diffAfterCorte >= 1 && diffAfterCorte <= 7) {
+        return { label: "Recomendada para usar hoy", type: "ok", desc: "Recién pasó el corte: obtienes el máximo plazo antes de pagar." };
+      }
+      return { label: "Ciclo en curso", type: "info", desc: `Corte día ${corte} · Límite día ${limite}` };
+    }
+
+    function renderAll() {
+      document.getElementById("todayBadge").textContent = `Hoy: ${formatHumanDate(todayIso)}`;
+      document.getElementById("selectedDate").value = activeDate;
+      document.getElementById("selectedDateSummary").textContent =
+        activeDate === todayIso
+          ? `Mostrando recordatorios de HOY (${formatHumanDate(activeDate)}).`
+          : `Mostrando recordatorios para ${formatHumanDate(activeDate)}.`;
+
+      renderDayTab();
+      renderCasaTab();
+      renderPagosTab();
+      renderTarjetasTab();
+    }
+
+    function renderDayTab() {
+      const list = document.getElementById("dayRemindersList");
+      const dayCasa = state.casa.filter(t => occursOnDate(t, activeDate));
+      const dayPagos = state.pagos.filter(p => !p.pagado && p.vence === activeDate);
+
+      let html = "";
+      dayPagos.forEach(p => {
+        html += `
+          <div class="item">
+            <div>
+              <div class="item-title">[${p.tipo.toUpperCase()}] ${escapeHtml(p.nombre)}</div>
+              <div class="item-sub">Vence en esta fecha · Monto: $${Number(p.monto || 0).toFixed(2)}</div>
+              <span class="pill pill-danger">Vence hoy</span>
+            </div>
+          </div>
+        `;
+      });
+
+      dayCasa.forEach(t => {
+        html += `
+          <div class="item ${t.done ? "done" : ""}">
+            <div>
+              <div class="item-title">${escapeHtml(t.titulo)}</div>
+              <div class="item-sub">${t.nota ? escapeHtml(t.nota) + " · " : ""}Frecuencia: ${t.freq}</div>
+            </div>
+            <div class="item-actions">
+              <button class="btn-secondary btn-sm" onclick="toggleCasa('${t.id}')">${t.done ? "Reabrir" : "Hecho"}</button>
+            </div>
+          </div>
+        `;
+      });
+
+      list.innerHTML = html || `<div class="item-sub">No hay tareas ni vencimientos registrados para esta fecha.</div>`;
+
+      const cardsBox = document.getElementById("dayCardsList");
+      if (!state.tarjetas.length) {
+        cardsBox.innerHTML = `<div class="item-sub">Aún no has agregado tarjetas de crédito.</div>`;
+        return;
+      }
+
+      cardsBox.innerHTML = state.tarjetas.map(c => {
+        const st = cardStatusForDate(c, activeDate);
+        return `
+          <div class="item">
+            <div>
+              <div class="item-title">${escapeHtml(c.nombre)}</div>
+              <div class="item-sub">${st.desc}${c.nota ? " · " + escapeHtml(c.nota) : ""}</div>
+              <span class="pill pill-${st.type}">${st.label}</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderCasaTab() {
+      const box = document.getElementById("casaList");
+      if (!state.casa.length) {
+        box.innerHTML = `<div class="item-sub">Sin tareas registradas.</div>`;
+        return;
+      }
+      box.innerHTML = state.casa.map(t => `
+        <div class="item ${t.done ? "done" : ""}">
+          <div>
+            <div class="item-title">${escapeHtml(t.titulo)}</div>
+            <div class="item-sub">Inicio: ${t.fecha} · Frecuencia: ${t.freq}${t.nota ? " · " + escapeHtml(t.nota) : ""}</div>
+          </div>
+          <div class="item-actions">
+            <button class="btn-secondary btn-sm" onclick="toggleCasa('${t.id}')">${t.done ? "Reabrir" : "Hecho"}</button>
+            <button class="btn-danger btn-sm" onclick="deleteItem('casa', '${t.id}')">Borrar</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderPagosTab() {
+      const box = document.getElementById("pagosList");
+      if (!state.pagos.length) {
+        box.innerHTML = `<div class="item-sub">No tienes recibos o deudas registradas.</div>`;
+        return;
+      }
+
+      const sorted = [...state.pagos].sort((a, b) => a.vence.localeCompare(b.vence));
+      box.innerHTML = sorted.map(p => {
+        const diff = daysBetween(todayIso, p.vence);
+        let badgeText = "";
+        let badgeClass = "pill-info";
+
+        if (p.pagado) {
+          badgeText = "Pagado";
+          badgeClass = "pill-ok";
+        } else if (diff < 0) {
+          badgeText = `Vencido hace ${Math.abs(diff)} día(s)`;
+          badgeClass = "pill-danger";
+        } else if (diff === 0) {
+          badgeText = "Vence hoy";
+          badgeClass = "pill-danger";
+        } else if (diff <= 5) {
+          badgeText = `Quedan ${diff} día(s)`;
+          badgeClass = "pill-warn";
+        } else {
+          badgeText = `Quedan ${diff} día(s)`;
+          badgeClass = "pill-ok";
+        }
+
+        return `
+          <div class="item ${p.pagado ? "done" : ""}">
+            <div>
+              <div class="item-title">[${p.tipo.toUpperCase()}] ${escapeHtml(p.nombre)} — $${Number(p.monto || 0).toFixed(2)}</div>
+              <div class="item-sub">Vence: ${formatHumanDate(p.vence)}</div>
+              <span class="pill ${badgeClass}">${badgeText}</span>
+            </div>
+            <div class="item-actions">
+              <button class="btn-secondary btn-sm" onclick="togglePagado('${p.id}')">${p.pagado ? "Marcar pendiente" : "Marcar pagado"}</button>
+              <button class="btn-danger btn-sm" onclick="deleteItem('pagos', '${p.id}')">Borrar</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderTarjetasTab() {
+      const box = document.getElementById("tarjetasList");
+      if (!state.tarjetas.length) {
+        box.innerHTML = `<div class="item-sub">Agrega tus tarjetas para ver cuál conviene usar según la fecha.</div>`;
+        return;
+      }
+
+      box.innerHTML = state.tarjetas.map(c => {
+        const st = cardStatusForDate(c, todayIso);
+        return `
+          <div class="item">
+            <div>
+              <div class="item-title">${escapeHtml(c.nombre)}</div>
+              <div class="item-sub">Corte: día ${c.corte} · Límite de pago: día ${c.limite}${c.nota ? " · " + escapeHtml(c.nota) : ""}</div>
+              <div class="item-sub">${st.desc}</div>
+              <span class="pill pill-${st.type}">${st.label}</span>
+            </div>
+            <div class="item-actions">
+              <button class="btn-danger btn-sm" onclick="deleteItem('tarjetas', '${c.id}')">Borrar</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    window.toggleCasa = (id) => {
+      const item = state.casa.find(x => x.id === id);
+      if (item) { item.done = !item.done; saveState(); }
+    };
+
+    window.togglePagado = (id) => {
+      const item = state.pagos.find(x => x.id === id);
+      if (item) { item.pagado = !item.pagado; saveState(); }
+    };
+
+    window.deleteItem = (collection, id) => {
+      state[collection] = state[collection].filter(x => x.id !== id);
+      saveState();
+      showToast("Eliminado");
+    };
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(`panel-${btn.dataset.tab}`).classList.add("active");
+      });
+    });
+
+    document.getElementById("selectedDate").addEventListener("change", (e) => {
+      if (e.target.value) { activeDate = e.target.value; renderAll(); }
+    });
+
+    document.getElementById("btnGoToday").addEventListener("click", () => {
+      activeDate = todayIso;
+      renderAll();
+    });
+
+    document.getElementById("casaFecha").value = todayIso;
+    document.getElementById("pagoVence").value = todayIso;
+
+    document.getElementById("formCasa").addEventListener("submit", (e) => {
+      e.preventDefault();
+      state.casa.push({
+        id: crypto.randomUUID(),
+        titulo: document.getElementById("casaTitulo").value.trim(),
+        fecha: document.getElementById("casaFecha").value,
+        freq: document.getElementById("casaFreq").value,
+        nota: document.getElementById("casaNota").value.trim(),
+        done: false
+      });
+      e.target.reset();
+      document.getElementById("casaFecha").value = activeDate;
+      saveState();
+      showToast("Tarea guardada");
+    });
+
+    document.getElementById("formPago").addEventListener("submit", (e) => {
+      e.preventDefault();
+      state.pagos.push({
+        id: crypto.randomUUID(),
+        tipo: document.getElementById("pagoTipo").value,
+        nombre: document.getElementById("pagoNombre").value.trim(),
+        monto: document.getElementById("pagoMonto").value,
+        vence: document.getElementById("pagoVence").value,
+        pagado: false
+      });
+      e.target.reset();
+      document.getElementById("pagoVence").value = todayIso;
+      saveState();
+      showToast("Recibo/deuda guardado");
+    });
+
+    document.getElementById("formTarjeta").addEventListener("submit", (e) => {
+      e.preventDefault();
+      state.tarjetas.push({
+        id: crypto.randomUUID(),
+        nombre: document.getElementById("cardNombre").value.trim(),
+        corte: Number(document.getElementById("cardCorte").value),
+        limite: Number(document.getElementById("cardLimite").value),
+        nota: document.getElementById("cardNota").value.trim()
+      });
+      e.target.reset();
+      saveState();
+      showToast("Tarjeta guardada");
+    });
+
+    document.getElementById("btnExportJson").addEventListener("click", () => {
+      const json = JSON.stringify(state, null, 2);
+      document.getElementById("backupBox").value = json;
+      const blob = new Blob([json], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `respaldo-recordatorios-${todayIso}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("JSON descargado");
+    });
+
+    document.getElementById("btnCopyJson").addEventListener("click", async () => {
+      const json = JSON.stringify(state, null, 2);
+      document.getElementById("backupBox").value = json;
+      try {
+        await navigator.clipboard.writeText(json);
+        showToast("JSON copiado al portapapeles");
+      } catch {
+        showToast("JSON listo en el cuadro de texto");
+      }
+    });
+
+    document.getElementById("btnImportJson").addEventListener("click", () => {
+      const raw = document.getElementById("backupBox").value.trim();
+      if (!raw) return showToast("Pega un JSON primero");
+      try {
+        const parsed = JSON.parse(raw);
+        state = {
+          casa: Array.isArray(parsed.casa) ? parsed.casa : [],
+          pagos: Array.isArray(parsed.pagos) ? parsed.pagos : [],
+          tarjetas: Array.isArray(parsed.tarjetas) ? parsed.tarjetas : []
+        };
+        saveState();
+        showToast("Respaldo importado");
+      } catch {
+        showToast("JSON inválido");
+      }
+    });
+
+    document.getElementById("btnClearAll").addEventListener("click", () => {
+      if (confirm("¿Borrar todos los datos guardados en este navegador?")) {
+        state = { casa: [], pagos: [], tarjetas: [] };
+        saveState();
+        showToast("Datos borrados");
+      }
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
