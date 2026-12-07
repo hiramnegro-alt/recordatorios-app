@@ -109,23 +109,22 @@
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
-          <!-- Indicador discreto de guardado automático -->
-          <span id="save-badge" class="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-1 rounded-full">
-            <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-            Guardado
+          <!-- Indicador circular de estado de guardado -->
+          <span id="save-badge" title="Guardado automático" aria-label="Guardado automático" class="inline-flex items-center justify-center p-2 rounded-full bg-emerald-50 border border-emerald-200/80">
+            <span id="save-badge-dot" class="h-2.5 w-2.5 rounded-full bg-emerald-500 transition-colors"></span>
           </span>
 
-          <!-- Botón de Respaldo / Ajustes -->
+          <!-- Botón de Respaldo / Ajustes (solo engrane) -->
           <button
             type="button"
             onclick="openBackupModal()"
             aria-label="Respaldo y Ajustes"
-            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold shadow-soft hover:bg-slate-50 active:scale-95 transition">
+            title="Respaldo y Ajustes"
+            class="inline-flex items-center justify-center p-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 shadow-soft hover:bg-slate-50 active:scale-95 transition">
             <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M10.343 3.94c.09-.542.56-.94 1.11-.94h1.093c.55 0 1.02.398 1.11.94l.149.894c.07.424.384.764.78.93.398.164.855.142 1.205-.108l.737-.527a1.125 1.125 0 011.45.12l.773.774c.39.389.44 1.002.12 1.45l-.527.737c-.25.35-.272.806-.107 1.204.165.397.505.71.93.78l.893.15c.543.09.94.56.94 1.109v1.094c0 .55-.397 1.02-.94 1.11l-.893.149c-.425.07-.765.383-.93.78-.165.398-.143.854.107 1.204l.527.738c.32.447.269 1.06-.12 1.45l-.774.773a1.125 1.125 0 01-1.449.12l-.738-.527c-.35-.25-.806-.272-1.203-.107-.397.165-.71.505-.781.929l-.149.894c-.09.542-.56.94-1.11.94h-1.094c-.55 0-1.019-.398-1.11-.94l-.148-.894c-.071-.424-.384-.764-.781-.93-.398-.164-.854-.142-1.204.108l-.738.527c-.447.32-1.06.269-1.45-.12l-.773-.774a1.125 1.125 0 01-.12-1.45l.527-.737c.25-.35.273-.806.108-1.204-.165-.397-.505-.71-.93-.78l-.894-.15c-.542-.09-.94-.56-.94-1.109v-1.094c0-.55.398-1.02.94-1.11l.894-.149c.424-.07.765-.383.93-.78.165-.398.143-.854-.108-1.204l-.526-.738a1.125 1.125 0 01.12-1.45l.773-.773a1.125 1.125 0 011.45-.12l.737.527c.35.25.807.272 1.204.107.397-.165.71-.505.78-.929l.15-.894z" />
               <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
             </svg>
-            <span>Respaldo</span>
           </button>
         </div>
       </div>
@@ -880,6 +879,7 @@
         let daysUntilCut = 0;
         let statusType = 'neutral';
         let reason = '';
+        let shortCutReason = '';
         let score = 0;
 
         if (currentDay === effectiveCorte) {
@@ -887,6 +887,7 @@
           daysSinceCut = 0;
           daysUntilCut = 0;
           reason = `Hoy es día de corte (${effectiveCorte}). Si esperas a mañana o usas después del corte, ganas un ciclo completo.`;
+          shortCutReason = `Corte hoy (día ${effectiveCorte}).`;
           score = 20;
         } else if (currentDay > effectiveCorte) {
           daysSinceCut = currentDay - effectiveCorte;
@@ -897,10 +898,12 @@
           if (daysSinceCut <= 7) {
             statusType = 'ideal';
             reason = `Recién cortó hace ${daysSinceCut} ${daysSinceCut === 1 ? 'día' : 'días'} (día ${effectiveCorte}). Máximo plazo para pagar.`;
+            shortCutReason = `Corte hace ${daysSinceCut} ${daysSinceCut === 1 ? 'día' : 'días'} (día ${effectiveCorte}) · Faltan ${daysUntilCut}d.`;
             score = 100 - daysSinceCut;
           } else {
             statusType = 'ok';
             reason = `Ya pasó el corte del día ${effectiveCorte}. Faltan ~${daysUntilCut} días para el próximo corte.`;
+            shortCutReason = `Corte día ${effectiveCorte} · Próx. corte en ${daysUntilCut}d.`;
             score = 70 - Math.min(30, daysSinceCut);
           }
         } else {
@@ -912,24 +915,20 @@
           if (daysUntilCut <= 3) {
             statusType = 'cerca_corte';
             reason = `¡Atención! Tu corte es en ${daysUntilCut} ${daysUntilCut === 1 ? 'día' : 'días'} (día ${effectiveCorte}). Las compras de hoy entrarán pronto a pago.`;
+            shortCutReason = `Corte en ${daysUntilCut} ${daysUntilCut === 1 ? 'día' : 'días'} (día ${effectiveCorte}).`;
             score = 10 + daysUntilCut;
           } else {
             statusType = 'ok';
             reason = `Faltan ${daysUntilCut} días para el corte del día ${effectiveCorte}.`;
+            shortCutReason = `Corte día ${effectiveCorte} (en ${daysUntilCut}d).`;
             score = 55 + Math.min(20, daysUntilCut);
           }
         }
 
         if (inInterval) {
           score += 25;
-          reason += ` · Dentro de intervalo de uso (${intervalText})`;
         } else {
           score -= 30;
-          reason += ` · Fuera de intervalo de uso hoy (${intervalText})`;
-        }
-
-        if (card.fechaLimitePago) {
-          reason += ` · Límite pago: ${card.fechaLimitePago}`;
         }
 
         return {
@@ -941,6 +940,7 @@
           daysUntilCut,
           statusType,
           reason,
+          shortCutReason,
           score
         };
       });
@@ -1112,7 +1112,6 @@
         return t.prioridad === 'alta' || dueInfo.isUrgentOrSoon;
       });
       const pendingMandado = state.data.mandado.filter(m => !m.comprado);
-      const spendSummary = getMonthlySpendingSummary(getCurrentYearMonth(), today);
 
       const chevronSVG = (isOpen) => `
         <svg class="w-4 h-4 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
@@ -1149,7 +1148,7 @@
                   <h2 class="text-sm sm:text-base font-bold text-slate-900 truncate">Recibos por pagar hoy</h2>
                   ${hasPendingReceipts ? getAlertIconHTML() : ''}
                 </div>
-                ${!isRecibosExpanded ? `<p class="text-xs font-medium text-slate-600 truncate mt-0.5">${escapeHTML(recibosCollapsedSummary)}</p>` : `<p class="text-[11px] text-slate-500">${hasPendingReceipts ? 'Fijado abierto mientras haya recibos pendientes' : 'Se muestran hasta que los marques como pagados'}</p>`}
+                ${!isRecibosExpanded ? `<p class="text-xs font-medium text-slate-600 truncate mt-0.5">${escapeHTML(recibosCollapsedSummary)}</p>` : ''}
               </div>
               ${!hasPendingReceipts ? chevronSVG(isRecibosExpanded) : ''}
             </button>
@@ -1200,7 +1199,7 @@
           ` : ''}
         </section>
 
-        <!-- Bloque 2: Sugerencia de Tarjeta de Crédito (solo tarjeta en uso hoy minimizada + Débito con saldo) -->
+        <!-- Bloque 2: Sugerencia de Tarjeta de Crédito + Débito con saldo -->
         <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70">
           <div class="flex items-center justify-between gap-2">
             <button type="button" onclick="toggleInicioSection('tarjetas')" class="flex items-center gap-2.5 text-left flex-1 min-w-0">
@@ -1214,7 +1213,7 @@
                   <h2 class="text-sm sm:text-base font-bold text-slate-900 truncate">¿Qué tarjeta conviene usar hoy?</h2>
                   ${cardRec.items.some(i => i.statusType === 'cerca_corte') ? getAlertIconHTML() : ''}
                 </div>
-                ${!state.inicioOpen.tarjetas ? `<p class="text-xs font-medium text-slate-600 truncate mt-0.5">${escapeHTML(tarjetaCollapsedSummary)}</p>` : `<p class="text-[11px] text-slate-500">Solo tarjeta en uso hoy y débito con saldo</p>`}
+                ${!state.inicioOpen.tarjetas ? `<p class="text-xs font-medium text-slate-600 truncate mt-0.5">${escapeHTML(tarjetaCollapsedSummary)}</p>` : `<p class="text-[11px] text-slate-500">Día ${today.getDate()} · En uso hoy y saldo disponible</p>`}
               </div>
               ${chevronSVG(state.inicioOpen.tarjetas)}
             </button>
@@ -1247,12 +1246,12 @@
                           <h3 class="text-base sm:text-lg font-extrabold ${textColor}">${escapeHTML(b.card.nombre)}</h3>
                         </div>
                         <div class="text-right ${textColor}">
-                          <span class="text-[11px] block ${subTextColor}">Día de corte</span>
-                          <span class="text-lg font-extrabold">${b.corte}</span>
+                          <span class="text-[11px] block ${subTextColor}">Corte</span>
+                          <span class="text-sm font-extrabold">Día ${b.corte}</span>
                         </div>
                       </div>
-                      <p class="text-xs sm:text-sm font-medium mt-2.5 leading-relaxed ${textColor}">
-                        ${escapeHTML(b.reason)}
+                      <p class="text-xs font-semibold mt-2 ${textColor}">
+                        ${escapeHTML(b.shortCutReason)}
                       </p>
                       <div class="mt-2 pt-2 border-t border-black/10 flex flex-wrap items-center justify-between gap-2 text-xs ${textColor}">
                         <span>Saldo deudor: <strong>${formatMoney(b.card.saldo || 0)}</strong></span>
@@ -1269,7 +1268,7 @@
                     <span class="w-3.5 h-3.5 rounded-full shrink-0 bg-blue-600"></span>
                     <div class="min-w-0">
                       <p class="text-xs sm:text-sm font-bold text-slate-900 truncate">${escapeHTML(cardRec.debitoNombre)} (Débito)</p>
-                      <p class="text-[11px] text-blue-800 font-medium">Saldo disponible para usar hoy sin generar interés</p>
+                      <p class="text-[11px] text-blue-800 font-medium">Saldo disponible para usar hoy</p>
                     </div>
                   </div>
                   <span class="text-sm font-extrabold text-blue-700 shrink-0">${formatMoney(cardRec.debitoSaldo)}</span>
@@ -1279,7 +1278,7 @@
           ` : ''}
         </section>
 
-        <!-- Bloque 3: Tareas de la casa (Solo total de tareas y urgentes para hoy y siguientes días) -->
+        <!-- Bloque 3: Tareas de la casa (Solo resumen: total y urgentes) -->
         <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70">
           <div class="flex items-center justify-between gap-2">
             <button type="button" onclick="toggleInicioSection('tareas')" class="flex items-center gap-2.5 text-left flex-1 min-w-0">
@@ -1291,7 +1290,7 @@
                   <h2 class="text-sm sm:text-base font-bold text-slate-900 truncate">Tareas de la casa</h2>
                   ${urgentTasks.length > 0 ? getAlertIconHTML() : ''}
                 </div>
-                ${!state.inicioOpen.tareas ? `<p class="text-xs font-medium text-slate-600 truncate mt-0.5">${escapeHTML(tareasCollapsedSummary)}</p>` : `<p class="text-[11px] text-slate-500">Total de tareas: ${state.data.tareas.length} · Urgentes: ${urgentTasks.length}</p>`}
+                ${!state.inicioOpen.tareas ? `<p class="text-xs font-medium text-slate-600 truncate mt-0.5">${escapeHTML(tareasCollapsedSummary)}</p>` : `<p class="text-[11px] text-slate-500">Resumen de tareas y urgentes</p>`}
               </div>
               ${chevronSVG(state.inicioOpen.tareas)}
             </button>
@@ -1299,43 +1298,22 @@
           </div>
 
           ${state.inicioOpen.tareas ? `
-            <div class="mt-3 space-y-2.5">
-              <div class="grid grid-cols-2 gap-2 text-xs">
-                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
-                  <span class="text-[11px] text-slate-500 block">Total de tareas</span>
-                  <strong class="text-base font-extrabold text-slate-900">${state.data.tareas.length}</strong>
-                </div>
-                <div class="p-3 rounded-2xl bg-rose-50/80 border border-rose-200/80">
-                  <span class="text-[11px] text-rose-700 block">Urgentes (hoy y próximos días)</span>
-                  <strong class="text-base font-extrabold text-rose-800">${urgentTasks.length}</strong>
-                </div>
+            <div class="mt-3 grid grid-cols-2 gap-2.5">
+              <div class="rounded-2xl bg-slate-50 border border-slate-200/80 p-3">
+                <span class="text-[11px] font-semibold text-slate-500 block">Total de tareas</span>
+                <strong class="text-lg font-extrabold text-slate-900">${state.data.tareas.length}</strong>
+                <span class="text-[11px] text-slate-600 block">${pendingTasks.length} pendientes</span>
               </div>
-              ${urgentTasks.length > 0 ? `
-                <ul class="space-y-2">
-                  ${urgentTasks.map(t => {
-                    const dueInfo = evaluateTaskDueDate(t, today);
-                    return `
-                      <li class="flex items-center justify-between gap-2.5 p-2.5 rounded-2xl bg-rose-50/50 border border-rose-200/70">
-                        <button
-                          type="button"
-                          onclick="toggleTarea('${t.id}')"
-                          class="flex items-center gap-2.5 text-left flex-1 min-w-0 active:scale-[0.99] transition">
-                          <span class="w-5 h-5 rounded-full border-2 border-rose-500 flex items-center justify-center shrink-0"></span>
-                          <span class="text-xs sm:text-sm font-semibold text-slate-900 truncate">${escapeHTML(t.titulo)}</span>
-                        </button>
-                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 shrink-0">${escapeHTML(dueInfo.badgeText || 'Urgente')}</span>
-                      </li>
-                    `;
-                  }).join('')}
-                </ul>
-              ` : `
-                <p class="text-xs text-slate-500 bg-slate-50 rounded-2xl p-3">No hay tareas urgentes para hoy ni próximos días.</p>
-              `}
+              <div class="rounded-2xl ${urgentTasks.length > 0 ? 'bg-rose-50/80 border-rose-200' : 'bg-slate-50 border-slate-200/80'} border p-3">
+                <span class="text-[11px] font-semibold ${urgentTasks.length > 0 ? 'text-rose-700' : 'text-slate-500'} block">Urgentes (hoy y próx.)</span>
+                <strong class="text-lg font-extrabold ${urgentTasks.length > 0 ? 'text-rose-700' : 'text-slate-900'}">${urgentTasks.length}</strong>
+                <span class="text-[11px] ${urgentTasks.length > 0 ? 'text-rose-700/80' : 'text-slate-500'} block">${urgentTasks.length > 0 ? 'Requieren atención' : 'Sin urgentes'}</span>
+              </div>
             </div>
           ` : ''}
         </section>
 
-        <!-- Bloque 4: Mandado (Desplegable + Icono de carrito de compras + Botón flecha) -->
+        <!-- Bloque 4: Mandado -->
         <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70">
           <div class="flex items-center justify-between gap-2">
             <button type="button" onclick="toggleInicioSection('mandado')" class="flex items-center gap-2.5 text-left flex-1 min-w-0">
@@ -1364,7 +1342,7 @@
                     const lugaresArr = Array.isArray(m.lugares) && m.lugares.length > 0 ? m.lugares : (m.lugar ? [m.lugar] : []);
                     return `
                       <li class="text-xs sm:text-sm font-medium text-slate-700 flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200/60">
-                        <span class="truncate">${escapeHTML(m.nombre)}${lugaresArr.length > 0 ? ` <span class="text-[11px] text-emerald-700 font-semibold">· ${escapeHTML(lugaresArr.join(' / '))}</span>` : ''}</span>
+                        <span class="truncate">${escapeHTML(m.nombre)} ${lugaresArr.length > 0 ? `<span class="text-[11px] text-emerald-700 font-semibold">· ${escapeHTML(lugaresArr.join(' / '))}</span>` : ''}</span>
                         ${m.cantidad ? `<span class="text-[11px] text-slate-500 shrink-0">${escapeHTML(m.cantidad)}</span>` : ''}
                       </li>
                     `;
@@ -1378,74 +1356,86 @@
     }
 
     // --------------------------------------------------------------------------
-    // 2. VISTA TAREAS DE CASA
+    // EVALUACIÓN DE FECHAS LÍMITE Y RECURRENCIAS AUXILIARES
     // --------------------------------------------------------------------------
 
-    const HOUSE_AREAS = ['Cocina', 'Sala', 'Comedor', 'Recámara', 'Baño', 'Patio', 'Lavandería', 'Cochera'];
-
     function evaluateTaskDueDate(task, today = getTodayDate()) {
-      if (!task?.fechaLimite || task.completada) {
-        return { daysLeft: null, badgeText: '', isUrgentOrSoon: false, autoPriority: null };
+      if (!task || !task.fechaLimite) {
+        return { label: '', isUrgentOrSoon: false, daysLeft: null };
       }
       const due = parseISODateLocal(task.fechaLimite);
-      if (!due) return { daysLeft: null, badgeText: '', isUrgentOrSoon: false, autoPriority: null };
-
+      if (!due) return { label: '', isUrgentOrSoon: false, daysLeft: null };
       const startToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
       const msPerDay = 1000 * 60 * 60 * 24;
       const daysLeft = Math.round((due - startToday) / msPerDay);
 
       if (daysLeft < 0) {
         return {
-          daysLeft,
-          badgeText: `Vencida (${Math.abs(daysLeft)}d)`,
+          label: `Vencida hace ${Math.abs(daysLeft)} ${Math.abs(daysLeft) === 1 ? 'día' : 'días'}`,
           isUrgentOrSoon: true,
-          autoPriority: 'alta'
+          daysLeft
         };
       }
       if (daysLeft === 0) {
         return {
-          daysLeft,
-          badgeText: 'Vence hoy',
+          label: 'Vence hoy',
           isUrgentOrSoon: true,
-          autoPriority: 'alta'
+          daysLeft
         };
       }
       if (daysLeft <= 2) {
         return {
-          daysLeft,
-          badgeText: `Vence en ${daysLeft}d`,
+          label: `Vence en ${daysLeft} ${daysLeft === 1 ? 'día' : 'días'}`,
           isUrgentOrSoon: true,
-          autoPriority: 'alta'
-        };
-      }
-      if (daysLeft <= 5) {
-        return {
-          daysLeft,
-          badgeText: `Vence en ${daysLeft}d`,
-          isUrgentOrSoon: false,
-          autoPriority: 'media'
+          daysLeft
         };
       }
       return {
-        daysLeft,
-        badgeText: `Vence ${formatShortDateES(task.fechaLimite)}`,
+        label: `Fecha límite: ${formatShortDateES(task.fechaLimite)}`,
         isUrgentOrSoon: false,
-        autoPriority: 'baja'
+        daysLeft
       };
     }
 
     function computePriorityFromDueDate(fechaLimite, fallbackPriority = 'media', today = getTodayDate()) {
-      const info = evaluateTaskDueDate({ fechaLimite, completada: false }, today);
-      return info.autoPriority || fallbackPriority || 'media';
+      const due = parseISODateLocal(fechaLimite);
+      if (!due) return fallbackPriority || 'media';
+      const startToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+      const daysLeft = Math.round((due - startToday) / (1000 * 60 * 60 * 24));
+      if (daysLeft <= 2) return 'alta';
+      if (daysLeft <= 7) return 'media';
+      return 'baja';
     }
 
-    function getProgressBarColorClass(pct) {
-      const val = Math.min(100, Math.max(0, Number(pct) || 0));
-      if (val >= 100) return 'bg-emerald-500';
-      if (val >= 70) return 'bg-indigo-500';
-      if (val >= 35) return 'bg-amber-500';
-      return 'bg-rose-500';
+    function doesSubscriptionApplyToMonth(sub, ym) {
+      if (!sub || sub.cancelada) return false;
+      const monto = Number(sub.monto) || 0;
+      if (monto <= 0) return false;
+      const start = parseISODateLocal(sub.fechaCobro);
+      if (!start || !ym || !ym.includes('-')) return true;
+      const [ty, tm] = ym.split('-').map(n => parseInt(n, 10));
+      if (isNaN(ty) || isNaN(tm)) return true;
+
+      const rec = sub.recurrencia || 'mensual';
+      const targetIndex = ty * 12 + (tm - 1);
+      const startIndex = start.getFullYear() * 12 + start.getMonth();
+      if (targetIndex < startIndex) return false;
+
+      if (rec === 'anual') {
+        return start.getMonth() === (tm - 1);
+      }
+      return true;
     }
+
+    function getMinimizeIconSVG() {
+      return `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 12h-15" />
+      </svg>`;
+    }
+
+    // --------------------------------------------------------------------------
+    // 2. VISTA TAREAS DE CASA
+    // --------------------------------------------------------------------------
 
     function renderTareasTab() {
       const today = getTodayDate();
@@ -1453,15 +1443,16 @@
       const pendingCount = tareas.filter(t => !t.completada).length;
       const doneCount = tareas.filter(t => t.completada).length;
 
+      const fixedLocations = ['Cocina', 'Sala', 'Cuarto', 'Baño', 'Patio', 'Lavandería', 'Otra'];
       const customLocations = tareas
         .map(t => (t.espacio || '').trim())
-        .filter(loc => loc && !HOUSE_AREAS.some(a => a.toLowerCase() === loc.toLowerCase()));
-      const allLocations = Array.from(new Set([...HOUSE_AREAS, ...customLocations]));
+        .filter(loc => loc && !fixedLocations.some(f => f.toLowerCase() === loc.toLowerCase()));
+      const filterLocations = Array.from(new Set([...fixedLocations, ...customLocations]));
 
-      const alertTasks = tareas.filter(t => {
+      const urgentAlertTasks = tareas.filter(t => {
         if (t.completada) return false;
-        const dueInfo = evaluateTaskDueDate(t, today);
-        return t.prioridad === 'alta' || dueInfo.isUrgentOrSoon;
+        const info = evaluateTaskDueDate(t, today);
+        return t.prioridad === 'alta' || info.isUrgentOrSoon;
       });
 
       const filtered = tareas.filter(t => {
@@ -1472,7 +1463,7 @@
             : true;
         const matchLoc = state.tareasLocationFilter === 'todas'
           ? true
-          : (t.espacio || '').trim().toLowerCase() === state.tareasLocationFilter.toLowerCase();
+          : (t.espacio || 'General').trim().toLowerCase() === state.tareasLocationFilter.toLowerCase();
         const matchPrio = state.tareasPriorityFilter === 'todas'
           ? true
           : (t.prioridad || 'media') === state.tareasPriorityFilter;
@@ -1480,7 +1471,7 @@
       });
 
       const priorityBadge = (prio) => {
-        if (prio === 'alta') return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">Urgente / Alta</span>`;
+        if (prio === 'alta') return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">Alta</span>`;
         if (prio === 'baja') return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Baja</span>`;
         return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Media</span>`;
       };
@@ -1492,23 +1483,29 @@
         return 'Sin repetir';
       };
 
+      const progressBarColor = (pct) => {
+        if (pct >= 100) return 'bg-emerald-500';
+        if (pct >= 65) return 'bg-indigo-600';
+        if (pct >= 30) return 'bg-amber-500';
+        return 'bg-rose-500';
+      };
+
       return `
-        ${alertTasks.length > 0 ? `
-          <section class="rounded-3xl p-3.5 bg-rose-50 border border-rose-200 shadow-soft space-y-1.5">
-            <div class="flex items-center gap-2">
+        ${urgentAlertTasks.length > 0 ? `
+          <section class="rounded-3xl p-3.5 bg-rose-50 border border-rose-200 shadow-soft flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
               <span class="h-6 w-6 rounded-full bg-rose-600 text-white text-xs font-extrabold flex items-center justify-center shrink-0">!</span>
-              <h2 class="text-xs sm:text-sm font-bold text-rose-900">Alerta: ${alertTasks.length} ${alertTasks.length === 1 ? 'tarea urgente o a punto de vencer' : 'tareas urgentes o a punto de vencer'}</h2>
+              <p class="text-xs font-bold text-rose-900 truncate">
+                Alerta: ${urgentAlertTasks.length} ${urgentAlertTasks.length === 1 ? 'tarea urgente o por vencer' : 'tareas urgentes o por vencer'}
+              </p>
             </div>
-            <div class="flex flex-wrap gap-1.5 pl-8">
-              ${alertTasks.slice(0, 4).map(at => {
-                const dInfo = evaluateTaskDueDate(at, today);
-                return `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white text-rose-800 border border-rose-200">${escapeHTML(at.titulo)}${dInfo.badgeText ? ` (${escapeHTML(dInfo.badgeText)})` : ''}</span>`;
-              }).join('')}
-            </div>
+            <button type="button" onclick="setTareasPriorityFilter('alta')" class="text-xs font-bold text-rose-700 hover:underline shrink-0">
+              Ver urgentes
+            </button>
           </section>
         ` : ''}
 
-        <!-- Apartado de agregar tarea minimizado: solo botón al inicio -->
+        <!-- Formulario minimizado: solo botón hasta hacer clic -->
         <section class="bg-white rounded-3xl p-4 shadow-soft border border-slate-200/70">
           ${!state.tareasFormOpen ? `
             <button
@@ -1516,7 +1513,7 @@
               onclick="toggleTareasForm()"
               class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
               ${getHomeMiniIconHTML()}
-              <span>+ Agregar una tarea</span>
+              <span>+ Agregar tarea</span>
             </button>
           ` : `
             <div class="flex items-center justify-between gap-2 mb-3">
@@ -1526,11 +1523,8 @@
                 </span>
                 <h2 class="text-sm font-bold text-slate-900">Nueva tarea de casa</h2>
               </div>
-              <button
-                type="button"
-                onclick="toggleTareasForm()"
-                class="text-xs font-bold text-slate-500 hover:text-slate-800 px-2 py-1">
-                Minimizar
+              <button type="button" onclick="toggleTareasForm()" aria-label="Minimizar formulario" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">
+                ${getMinimizeIconSVG()}
               </button>
             </div>
 
@@ -1542,60 +1536,40 @@
                 placeholder="Ej. Trapear sala, lavar baños..."
                 class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
               />
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div>
-                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Área de la casa</label>
-                  <select
-                    id="tarea-espacio-select"
-                    onchange="toggleOtraAreaInput('tarea')"
-                    class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white">
-                    ${HOUSE_AREAS.map(area => `<option value="${escapeHTML(area)}">${escapeHTML(area)}</option>`).join('')}
-                    <option value="otra">Otra...</option>
-                  </select>
-                  <input
-                    id="tarea-espacio-otra"
-                    type="text"
-                    placeholder="Especificar área de la casa..."
-                    class="hidden mt-1.5 w-full px-3 py-2 rounded-xl bg-white border border-indigo-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400"
-                  />
-                </div>
-
-                <div>
-                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Prioridad inicial</label>
-                  <select
-                    id="tarea-prioridad"
-                    class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white">
-                    <option value="media">Prioridad: Media</option>
-                    <option value="alta">Prioridad: Alta / Urgente</option>
-                    <option value="baja">Prioridad: Baja</option>
-                  </select>
-                </div>
+              <div class="grid grid-cols-2 gap-2">
+                <select
+                  id="tarea-espacio-select"
+                  onchange="handleTareaEspacioSelect(this.value)"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white">
+                  ${fixedLocations.map(loc => `<option value="${escapeHTML(loc)}">${loc === 'Otra' ? 'Otra área...' : escapeHTML(loc)}</option>`).join('')}
+                </select>
+                <select
+                  id="tarea-prioridad"
+                  onchange="markTareaPriorityManual()"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white">
+                  <option value="media">Prioridad: Media</option>
+                  <option value="alta">Prioridad: Alta</option>
+                  <option value="baja">Prioridad: Baja</option>
+                </select>
               </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div>
-                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Fecha estimada cumplimiento (opcional)</label>
-                  <input
-                    id="tarea-fecha-limite"
-                    type="date"
-                    class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900"
-                  />
-                </div>
-                <div>
-                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Progreso inicial (%)</label>
-                  <input
-                    id="tarea-progreso"
-                    type="number"
-                    min="0"
-                    max="100"
-                    value="0"
-                    class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900"
-                  />
-                </div>
+              <input
+                id="tarea-espacio-otra"
+                type="text"
+                placeholder="Especifica cuál área de la casa..."
+                class="hidden w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+              />
+
+              <div>
+                <label for="tarea-fecha-limite" class="block text-[11px] font-semibold text-slate-600 mb-1">Fecha estimada de cumplimiento (opcional)</label>
+                <input
+                  id="tarea-fecha-limite"
+                  type="date"
+                  onchange="handleTareaDueDateChange(this.value)"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+                />
               </div>
 
-              <!-- Botón / Selector de repetibilidad -->
               <div>
                 <span class="block text-[11px] font-semibold text-slate-600 mb-1">Repetibilidad</span>
                 <input id="tarea-repetibilidad" type="hidden" value="ninguna" />
@@ -1626,13 +1600,13 @@
               <button
                 type="submit"
                 class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-bold shadow-sm transition">
-                + Guardar tarea
+                Guardar tarea
               </button>
             </form>
           `}
         </section>
 
-        <!-- Filtros de estado, prioridad y locación de la casa -->
+        <!-- Filtros de estado, prioridad, locación de la casa y limpiar cumplidas no repetibles -->
         <section class="space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="inline-flex p-1 rounded-2xl bg-slate-200/70">
@@ -1658,16 +1632,16 @@
           <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
             <span class="text-[11px] font-bold text-slate-500 shrink-0 mr-1">Prioridad:</span>
             ${[
-              { key: 'todas', label: 'Todas' },
-              { key: 'alta', label: 'Urgente / Alta' },
-              { key: 'media', label: 'Media' },
-              { key: 'baja', label: 'Baja' }
+              { val: 'todas', lbl: 'Todas' },
+              { val: 'alta', lbl: 'Alta / Urgente' },
+              { val: 'media', lbl: 'Media' },
+              { val: 'baja', lbl: 'Baja' }
             ].map(p => `
               <button
                 type="button"
-                onclick="setTareasPriorityFilter('${p.key}')"
-                class="px-3 py-1 rounded-full text-xs font-bold shrink-0 transition ${state.tareasPriorityFilter === p.key ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 border border-slate-200'}">
-                ${p.label}
+                onclick="setTareasPriorityFilter('${p.val}')"
+                class="px-3 py-1 rounded-full text-xs font-bold shrink-0 transition ${state.tareasPriorityFilter === p.val ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 border border-slate-200'}">
+                ${p.lbl}
               </button>
             `).join('')}
           </div>
@@ -1681,7 +1655,7 @@
               class="px-3 py-1 rounded-full text-xs font-bold shrink-0 transition ${state.tareasLocationFilter === 'todas' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200'}">
               Todas
             </button>
-            ${allLocations.map(loc => {
+            ${filterLocations.map(loc => {
               const active = state.tareasLocationFilter.toLowerCase() === loc.toLowerCase();
               return `
                 <button
@@ -1696,7 +1670,7 @@
           </div>
         </section>
 
-        <!-- Lista de tareas sin comas flotantes -->
+        <!-- Lista de tareas -->
         <section class="space-y-2.5">
           ${filtered.length === 0 ? `
             <div class="bg-white rounded-3xl p-6 text-center border border-slate-200/70">
@@ -1704,11 +1678,10 @@
             </div>
           ` : filtered.map(t => {
             const rep = t.repetibilidad || 'ninguna';
+            const pct = t.completada ? 100 : Math.min(99, Math.max(0, parseInt(t.progreso, 10) || 0));
             const dueInfo = evaluateTaskDueDate(t, today);
-            const pct = t.completada ? 100 : Math.min(100, Math.max(0, parseInt(t.progreso, 10) || 0));
-            const barColor = getProgressBarColorClass(pct);
             return `
-              <div class="bg-white rounded-2xl p-3.5 shadow-soft border border-slate-200/70 space-y-2.5 transition ${t.completada ? 'opacity-80' : ''}">
+              <div class="bg-white rounded-2xl p-3.5 shadow-soft border border-slate-200/70 space-y-2.5 transition ${t.completada ? 'opacity-75' : ''}">
                 <div class="flex items-start justify-between gap-3">
                   <button
                     type="button"
@@ -1718,14 +1691,14 @@
                     ${t.completada ? `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>` : ''}
                   </button>
 
-                  <div class="flex-1 min-w-0">
-                    <div class="flex items-center gap-1.5 flex-wrap">
-                      <p onclick="toggleTarea('${t.id}')" class="text-sm font-semibold cursor-pointer ${t.completada ? 'line-through text-slate-400' : 'text-slate-900'}">
+                  <div class="flex-1 min-w-0" onclick="toggleTarea('${t.id}')">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <p class="text-sm font-semibold ${t.completada ? 'line-through text-slate-400' : 'text-slate-900'}">
                         ${escapeHTML(t.titulo)}
                       </p>
                       ${!t.completada ? priorityBadge(t.prioridad) : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Cumplida</span>`}
-                      ${dueInfo.badgeText ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${dueInfo.isUrgentOrSoon ? 'bg-rose-100 text-rose-800' : 'bg-sky-100 text-sky-800'}">${escapeHTML(dueInfo.badgeText)}</span>` : ''}
                       ${rep !== 'ninguna' ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800">↻ ${repeatLabel(rep)}</span>` : ''}
+                      ${dueInfo.label ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${dueInfo.isUrgentOrSoon ? 'bg-rose-100 text-rose-700' : 'bg-sky-100 text-sky-800'}">${escapeHTML(dueInfo.label)}</span>` : ''}
                     </div>
                     <div class="flex items-center gap-2 flex-wrap mt-1">
                       ${t.espacio ? `<span class="text-[11px] font-medium text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md">${escapeHTML(t.espacio)}</span>` : ''}
@@ -1739,7 +1712,7 @@
                       onclick="openEditTareaModal('${t.id}')"
                       aria-label="Editar tarea"
                       title="Editar tarea"
-                      class="p-2 rounded-xl text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition">
+                      class="p-2 rounded-xl text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition">
                       ${getEditIconSVG()}
                     </button>
                     <button
@@ -1754,19 +1727,19 @@
                   </div>
                 </div>
 
-                <!-- Barra de progreso porcentual (solo llega a verde si es 100%) -->
+                <!-- Barra de progreso porcentual (solo verde al 100%) -->
                 <div class="space-y-1">
                   <div class="flex items-center justify-between text-[11px] font-semibold text-slate-600">
                     <span>Progreso</span>
                     <span>${pct}%</span>
                   </div>
-                  <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
-                    <div class="h-full ${barColor} transition-all duration-300" style="width:${pct}%"></div>
+                  <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                    <div class="h-full ${progressBarColor(pct)} transition-all" style="width:${pct}%"></div>
                   </div>
                 </div>
               </div>
             `;
-          }).join('')}
+          })}
         </section>
       `;
     }
@@ -1776,12 +1749,21 @@
       render();
     }
 
-    function toggleOtraAreaInput(prefix) {
-      const sel = document.getElementById(`${prefix}-espacio-select`);
-      const inp = document.getElementById(`${prefix}-espacio-otra`);
-      if (!sel || !inp) return;
-      inp.classList.toggle('hidden', sel.value !== 'otra');
-      if (sel.value === 'otra') inp.focus();
+    function handleTareaEspacioSelect(val) {
+      const otraInput = document.getElementById('tarea-espacio-otra');
+      if (!otraInput) return;
+      otraInput.classList.toggle('hidden', val !== 'Otra');
+      if (val === 'Otra') otraInput.focus();
+    }
+
+    function handleTareaDueDateChange(dateStr) {
+      const prioSelect = document.getElementById('tarea-prioridad');
+      if (!prioSelect || !dateStr) return;
+      prioSelect.value = computePriorityFromDueDate(dateStr, prioSelect.value, getTodayDate());
+    }
+
+    function markTareaPriorityManual() {
+      // Marca explícitamente si el usuario eligió prioridad a mano
     }
 
     function selectTareaRepeat(val) {
@@ -1796,38 +1778,37 @@
     function addTarea(e) {
       e.preventDefault();
       const tituloEl = document.getElementById('tarea-titulo');
-      const selEl = document.getElementById('tarea-espacio-select');
-      const otraEl = document.getElementById('tarea-espacio-otra');
+      const espacioSelEl = document.getElementById('tarea-espacio-select');
+      const espacioOtraEl = document.getElementById('tarea-espacio-otra');
       const prioEl = document.getElementById('tarea-prioridad');
       const fechaEl = document.getElementById('tarea-fecha-limite');
-      const progEl = document.getElementById('tarea-progreso');
       const repEl = document.getElementById('tarea-repetibilidad');
       const notaEl = document.getElementById('tarea-nota');
 
       const titulo = tituloEl.value.trim();
       if (!titulo) return;
 
-      let espacio = selEl ? selEl.value : 'Cocina';
-      if (espacio === 'otra') {
-        espacio = (otraEl?.value || '').trim() || 'Otra área';
-      }
+      const selectedLoc = espacioSelEl ? espacioSelEl.value : 'General';
+      const espacio = selectedLoc === 'Otra'
+        ? ((espacioOtraEl && espacioOtraEl.value.trim()) || 'Otra')
+        : selectedLoc;
 
-      const fechaLimite = fechaEl?.value || '';
-      const basePrio = prioEl?.value || 'media';
-      const prioridad = fechaLimite ? computePriorityFromDueDate(fechaLimite, basePrio, getTodayDate()) : basePrio;
-      const progreso = Math.min(100, Math.max(0, parseInt(progEl?.value, 10) || 0));
+      const fechaLimite = fechaEl ? fechaEl.value : '';
+      const prioridad = fechaLimite
+        ? computePriorityFromDueDate(fechaLimite, prioEl ? prioEl.value : 'media', getTodayDate())
+        : (prioEl ? prioEl.value : 'media');
 
       state.data.tareas.unshift({
         id: generateId('tar'),
         titulo,
         espacio,
         prioridad,
-        prioridadManual: !fechaLimite,
+        prioridadManual: false,
         fechaLimite,
-        progreso,
+        progreso: 0,
         repetibilidad: repEl ? (repEl.value || 'ninguna') : 'ninguna',
         nota: notaEl ? notaEl.value.trim() : '',
-        completada: progreso >= 100,
+        completada: false,
         creadaEn: toISODateLocal(getTodayDate())
       });
 
@@ -1837,104 +1818,72 @@
       showToast('Tarea agregada', 'success');
     }
 
-    function openEditTareaModal(id) {
-      const t = state.data.tareas.find(item => item.id === id);
+    function openEditTareaModal(tareaId) {
+      const t = state.data.tareas.find(item => item.id === tareaId);
       if (!t) return;
-      const isStandardArea = HOUSE_AREAS.some(a => a.toLowerCase() === (t.espacio || '').toLowerCase());
-      const pct = Math.min(100, Math.max(0, parseInt(t.progreso, 10) || (t.completada ? 100 : 0)));
+      const fixedLocations = ['Cocina', 'Sala', 'Cuarto', 'Baño', 'Patio', 'Lavandería', 'General'];
+      const isCustom = !fixedLocations.some(f => f.toLowerCase() === (t.espacio || '').toLowerCase());
+      const pct = t.completada ? 100 : Math.min(100, Math.max(0, parseInt(t.progreso, 10) || 0));
 
       openModal(`
         <div class="p-5 border-b border-slate-100 flex items-center justify-between">
           <h3 class="text-base font-bold text-slate-900">Editar tarea</h3>
           <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">✕</button>
         </div>
+
         <form onsubmit="saveEditTareaForm(event, '${t.id}')" class="p-5 space-y-3.5 overflow-y-auto">
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Tarea</label>
-            <input
-              id="edit-tarea-titulo"
-              type="text"
-              required
-              value="${escapeHTML(t.titulo)}"
-              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900"
-            />
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Área de la casa</label>
-              <select
-                id="edit-tarea-espacio-select"
-                onchange="toggleOtraAreaInput('edit-tarea')"
-                class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-800">
-                ${HOUSE_AREAS.map(area => `<option value="${escapeHTML(area)}" ${isStandardArea && t.espacio.toLowerCase() === area.toLowerCase() ? 'selected' : ''}>${escapeHTML(area)}</option>`).join('')}
-                <option value="otra" ${!isStandardArea ? 'selected' : ''}>Otra...</option>
-              </select>
-              <input
-                id="edit-tarea-espacio-otra"
-                type="text"
-                value="${!isStandardArea ? escapeHTML(t.espacio || '') : ''}"
-                placeholder="Especificar área..."
-                class="${!isStandardArea ? '' : 'hidden'} mt-1.5 w-full px-3 py-2 rounded-xl bg-white border border-indigo-200 text-xs sm:text-sm text-slate-900"
-              />
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Prioridad</label>
-              <select
-                id="edit-tarea-prioridad"
-                class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-800">
-                <option value="baja" ${t.prioridad === 'baja' ? 'selected' : ''}>Baja</option>
-                <option value="media" ${t.prioridad === 'media' ? 'selected' : ''}>Media</option>
-                <option value="alta" ${t.prioridad === 'alta' ? 'selected' : ''}>Urgente / Alta</option>
-              </select>
-            </div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Título</label>
+            <input id="edit-tarea-titulo" type="text" required value="${escapeHTML(t.titulo)}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900" />
           </div>
 
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Fecha estimada (opcional)</label>
-              <input
-                id="edit-tarea-fecha"
-                type="date"
-                value="${escapeHTML(t.fechaLimite || '')}"
-                class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900"
-              />
+              <label class="block text-xs font-bold text-slate-700 mb-1">Locación</label>
+              <select id="edit-tarea-espacio-sel" onchange="document.getElementById('edit-tarea-espacio-otra').classList.toggle('hidden', this.value !== 'Otra')" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-800">
+                ${fixedLocations.map(loc => `<option value="${escapeHTML(loc)}" ${!isCustom && (t.espacio || 'General').toLowerCase() === loc.toLowerCase() ? 'selected' : ''}>${escapeHTML(loc)}</option>`).join('')}
+                <option value="Otra" ${isCustom ? 'selected' : ''}>Otra...</option>
+              </select>
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Progreso (0% a 100%)</label>
-              <input
-                id="edit-tarea-progreso"
-                type="number"
-                min="0"
-                max="100"
-                value="${pct}"
-                oninput="document.getElementById('edit-tarea-range').value = this.value"
-                class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900"
-              />
+              <label class="block text-xs font-bold text-slate-700 mb-1">Prioridad</label>
+              <select id="edit-tarea-prioridad" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-800">
+                <option value="baja" ${t.prioridad === 'baja' ? 'selected' : ''}>Baja</option>
+                <option value="media" ${t.prioridad === 'media' ? 'selected' : ''}>Media</option>
+                <option value="alta" ${t.prioridad === 'alta' ? 'selected' : ''}>Alta</option>
+              </select>
+            </div>
+          </div>
+
+          <input id="edit-tarea-espacio-otra" type="text" value="${isCustom ? escapeHTML(t.espacio) : ''}" placeholder="Especifica el área..." class="${isCustom ? '' : 'hidden'} w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900" />
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Fecha estimada (opcional)</label>
+              <input id="edit-tarea-fecha" type="date" value="${escapeHTML(t.fechaLimite || '')}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Repetibilidad</label>
+              <select id="edit-tarea-rep" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-800">
+                <option value="ninguna" ${(t.repetibilidad || 'ninguna') === 'ninguna' ? 'selected' : ''}>No repite</option>
+                <option value="diaria" ${t.repetibilidad === 'diaria' ? 'selected' : ''}>Diaria</option>
+                <option value="semanal" ${t.repetibilidad === 'semanal' ? 'selected' : ''}>Semanal</option>
+                <option value="mensual" ${t.repetibilidad === 'mensual' ? 'selected' : ''}>Mensual</option>
+              </select>
             </div>
           </div>
 
           <div>
-            <input
-              id="edit-tarea-range"
-              type="range"
-              min="0"
-              max="100"
-              value="${pct}"
-              oninput="document.getElementById('edit-tarea-progreso').value = this.value"
-              class="w-full accent-indigo-600"
-            />
+            <div class="flex items-center justify-between text-xs font-bold text-slate-700 mb-1">
+              <span>Progreso de cumplimiento</span>
+              <span id="edit-tarea-pct-label">${pct}%</span>
+            </div>
+            <input id="edit-tarea-progreso" type="range" min="0" max="100" step="5" value="${pct}" oninput="document.getElementById('edit-tarea-pct-label').textContent = this.value + '%'" class="w-full accent-indigo-600" />
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Nota (opcional)</label>
-            <input
-              id="edit-tarea-nota"
-              type="text"
-              value="${escapeHTML(t.nota || '')}"
-              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900"
-            />
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nota</label>
+            <input id="edit-tarea-nota" type="text" value="${escapeHTML(t.nota || '')}" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900" />
           </div>
 
           <div class="pt-2 flex gap-2">
@@ -1945,30 +1894,31 @@
       `);
     }
 
-    function saveEditTareaForm(e, id) {
+    function saveEditTareaForm(e, tareaId) {
       e.preventDefault();
-      const t = state.data.tareas.find(item => item.id === id);
+      const t = state.data.tareas.find(item => item.id === tareaId);
       if (!t) return;
 
       const titulo = document.getElementById('edit-tarea-titulo').value.trim();
       if (!titulo) return;
 
-      const selVal = document.getElementById('edit-tarea-espacio-select').value;
-      const otraVal = (document.getElementById('edit-tarea-espacio-otra')?.value || '').trim();
-      const espacio = selVal === 'otra' ? (otraVal || 'Otra área') : selVal;
-
-      const fechaLimite = document.getElementById('edit-tarea-fecha').value || '';
-      const chosenPrio = document.getElementById('edit-tarea-prioridad').value || 'media';
+      const selLoc = document.getElementById('edit-tarea-espacio-sel').value;
+      const otraLoc = document.getElementById('edit-tarea-espacio-otra').value.trim();
+      const espacio = selLoc === 'Otra' ? (otraLoc || 'Otra') : selLoc;
+      const prioridad = document.getElementById('edit-tarea-prioridad').value;
+      const fechaLimite = document.getElementById('edit-tarea-fecha').value;
+      const repetibilidad = document.getElementById('edit-tarea-rep').value;
       const progreso = Math.min(100, Math.max(0, parseInt(document.getElementById('edit-tarea-progreso').value, 10) || 0));
       const nota = document.getElementById('edit-tarea-nota').value.trim();
 
       t.titulo = titulo;
       t.espacio = espacio;
+      t.prioridad = prioridad;
       t.fechaLimite = fechaLimite;
+      t.repetibilidad = repetibilidad;
       t.progreso = progreso;
-      t.completada = progreso >= 100;
+      t.completada = progreso === 100;
       t.nota = nota;
-      t.prioridad = (!t.completada && fechaLimite) ? computePriorityFromDueDate(fechaLimite, chosenPrio, getTodayDate()) : chosenPrio;
 
       saveState();
       closeModal();
@@ -1980,10 +1930,10 @@
       const item = state.data.tareas.find(t => t.id === id);
       if (!item) return;
       item.completada = !item.completada;
-      item.progreso = item.completada ? 100 : (item.progreso >= 100 ? 50 : (item.progreso || 0));
+      item.progreso = item.completada ? 100 : (item.progreso === 100 ? 0 : item.progreso);
       saveState();
       render();
-      showToast(item.completada ? 'Tarea marcada como cumplida (100%)' : 'Tarea marcada como pendiente', 'info');
+      showToast(item.completada ? 'Tarea marcada como cumplida' : 'Tarea marcada como pendiente', 'info');
     }
 
     function deleteTarea(id) {
@@ -2035,7 +1985,6 @@
       const invCount = state.data.inventario.length;
 
       return `
-        <!-- Selector de pestañas internas: Falta comprar | Inventario -->
         <div class="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-slate-200/75">
           <button
             type="button"
@@ -2064,7 +2013,7 @@
       </svg>`;
     }
 
-    function getItemPlaces(item) {
+    function getItemPlacesArray(item) {
       if (Array.isArray(item?.lugares) && item.lugares.length > 0) return item.lugares;
       if (item?.lugar) return [item.lugar];
       return ['Walmart'];
@@ -2072,20 +2021,19 @@
 
     function renderFaltaComprarSubTab() {
       const items = state.data.mandado;
-      const defaultPlaces = ['Costco', "Sam's", 'Walmart', 'Aurrera', 'Smart'];
-      const customPlaces = items.flatMap(i => getItemPlaces(i)).map(p => (p || '').trim()).filter(Boolean);
+      const defaultPlaces = ['Costco', "Sam's", 'Walmart', 'Aurrera', 'Smart', 'Otra'];
+      const customPlaces = items.flatMap(i => getItemPlacesArray(i)).filter(Boolean);
       const places = Array.from(new Set([...defaultPlaces, ...customPlaces]));
 
       const filteredItems = items.filter(i => {
         if (state.mandadoLugarFilter === 'todos') return true;
-        return getItemPlaces(i).some(p => p.trim().toLowerCase() === state.mandadoLugarFilter.toLowerCase());
+        return getItemPlacesArray(i).some(p => p.toLowerCase() === state.mandadoLugarFilter.toLowerCase());
       });
 
       const pendientes = filteredItems.filter(i => !i.comprado);
       const comprados = items.filter(i => i.comprado);
 
       return `
-        <!-- Apartado agregar minimizado: solo botón al inicio -->
         <section class="bg-white rounded-3xl p-4 shadow-soft border border-slate-200/70">
           ${!state.mandadoFormOpen ? `
             <button
@@ -2093,7 +2041,7 @@
               onclick="toggleMandadoForm()"
               class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
               ${getCartMiniIconHTML()}
-              <span>+ Agregar un artículo al mandado</span>
+              <span>+ Agregar artículo</span>
             </button>
           ` : `
             <div class="flex items-center justify-between gap-2 mb-3">
@@ -2103,8 +2051,8 @@
                 </span>
                 <h2 class="text-sm font-bold text-slate-900">Agregar artículo al mandado</h2>
               </div>
-              <button type="button" onclick="toggleMandadoForm()" class="text-xs font-bold text-slate-500 hover:text-slate-800 px-2 py-1">
-                Minimizar
+              <button type="button" onclick="toggleMandadoForm()" aria-label="Minimizar formulario" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">
+                ${getMinimizeIconSVG()}
               </button>
             </div>
 
@@ -2125,32 +2073,38 @@
                 />
               </div>
 
-              <div class="space-y-1.5">
-                <label class="block text-[11px] font-semibold text-slate-600">Lugar(es) de compra (puedes elegir varias opciones)</label>
-                <div class="flex flex-wrap gap-1.5">
-                  ${places.map(p => `
-                    <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 cursor-pointer">
-                      <input type="checkbox" name="mandado-lugar-chk" value="${escapeHTML(p)}" ${p === 'Walmart' ? 'checked' : ''} class="rounded text-emerald-600" />
-                      <span>${escapeHTML(p)}</span>
-                    </label>
-                  `).join('')}
-                  <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 cursor-pointer">
-                    <input id="mandado-lugar-otro-chk" type="checkbox" onchange="document.getElementById('mandado-lugar-otro-txt').classList.toggle('hidden', !this.checked)" class="rounded text-emerald-600" />
-                    <span>Otros...</span>
-                  </label>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Lugar principal</label>
+                  <select
+                    id="mandado-lugar"
+                    onchange="handleMandadoLugarSelect(this.value)"
+                    class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-semibold text-slate-800">
+                    ${defaultPlaces.map(p => `<option value="${escapeHTML(p)}">${p === 'Otra' ? 'Otra tienda...' : escapeHTML(p)}</option>`).join('')}
+                  </select>
                 </div>
-                <input
-                  id="mandado-lugar-otro-txt"
-                  type="text"
-                  placeholder="Especificar tienda (separa varias con coma, ej. Mercado, Farmacia)..."
-                  class="hidden w-full px-3.5 py-2 rounded-xl bg-white border border-emerald-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400"
-                />
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Opciones extra de compra (separadas por coma)</label>
+                  <input
+                    id="mandado-lugares-extra"
+                    type="text"
+                    placeholder="Ej. Smart, Soriana..."
+                    class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400"
+                  />
+                </div>
               </div>
+
+              <input
+                id="mandado-tienda-otra"
+                type="text"
+                placeholder="Especifica en qué tienda..."
+                class="hidden w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400"
+              />
 
               <button
                 type="submit"
-                class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-sm font-bold shadow-sm transition">
-                + Guardar en mandado
+                class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-xs sm:text-sm font-bold shadow-sm transition">
+                Guardar artículo
               </button>
             </form>
           `}
@@ -2194,9 +2148,9 @@
               <p class="text-sm text-slate-500">No hay artículos en este lugar de compra.</p>
             </div>
           ` : filteredItems.map(item => {
-            const lugaresItem = getItemPlaces(item);
+            const placesArr = getItemPlacesArray(item);
             return `
-              <div class="bg-white rounded-2xl p-3.5 shadow-soft border border-slate-200/70 flex items-center justify-between gap-3 ${item.comprado ? 'opacity-65' : ''}">
+              <div class="bg-white rounded-2xl p-3.5 shadow-soft border border-slate-200/70 flex items-center justify-between gap-2 ${item.comprado ? 'opacity-65' : ''}">
                 <button
                   type="button"
                   onclick="toggleMandadoItem('${item.id}')"
@@ -2209,7 +2163,7 @@
                       <p class="text-sm font-semibold truncate ${item.comprado ? 'line-through text-slate-400' : 'text-slate-900'}">
                         ${escapeHTML(item.nombre)}
                       </p>
-                      ${lugaresItem.map(lg => `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200/70">${escapeHTML(lg)}</span>`).join('')}
+                      ${placesArr.map(pl => `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200/70">${escapeHTML(pl)}</span>`).join('')}
                     </div>
                     ${item.cantidad ? `<p class="text-xs text-slate-500">${escapeHTML(item.cantidad)}</p>` : ''}
                   </div>
@@ -2220,7 +2174,7 @@
                     onclick="openEditMandadoModal('${item.id}')"
                     aria-label="Editar artículo"
                     title="Editar artículo"
-                    class="p-2 rounded-xl text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition">
+                    class="p-2 rounded-xl text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition">
                     ${getEditIconSVG()}
                   </button>
                   <button
@@ -2245,28 +2199,22 @@
       render();
     }
 
-    function toggleInventarioForm() {
-      state.inventarioFormOpen = !state.inventarioFormOpen;
-      render();
-    }
-
-    function setInventarioAreaFilter(area) {
-      state.inventarioAreaFilter = area || 'todas';
-      render();
+    function handleMandadoLugarSelect(val) {
+      const otraEl = document.getElementById('mandado-tienda-otra');
+      if (!otraEl) return;
+      otraEl.classList.toggle('hidden', val !== 'Otra');
+      if (val === 'Otra') otraEl.focus();
     }
 
     function renderInventarioSubTab() {
       const inv = state.data.inventario;
-      const customAreas = inv.map(i => (i.area || '').trim()).filter(a => a && !HOUSE_AREAS.some(h => h.toLowerCase() === a.toLowerCase()));
-      const areas = Array.from(new Set([...HOUSE_AREAS, ...customAreas]));
-
-      const filteredInv = inv.filter(i => {
+      const areas = ['Cocina', 'Sala', 'Cuarto', 'Baño', 'Patio', 'Lavandería', 'Alacena'];
+      const filteredInv = inv.filter(item => {
         if (state.inventarioAreaFilter === 'todas') return true;
-        return (i.area || 'Cocina').trim().toLowerCase() === state.inventarioAreaFilter.toLowerCase();
+        return (item.area || 'Cocina').toLowerCase() === state.inventarioAreaFilter.toLowerCase();
       });
 
       return `
-        <!-- Apartado agregar artículo a inventario minimizado: solo botón al inicio -->
         <section class="bg-white rounded-3xl p-4 shadow-soft border border-slate-200/70">
           ${!state.inventarioFormOpen ? `
             <button
@@ -2274,16 +2222,16 @@
               onclick="toggleInventarioForm()"
               class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
               ${getHomeMiniIconHTML()}
-              <span>+ Agregar artículo a inventario</span>
+              <span>+ Agregar artículo al inventario</span>
             </button>
           ` : `
             <div class="flex items-center justify-between gap-2 mb-1">
               <h2 class="text-sm font-bold text-slate-900">Inventario de casa</h2>
-              <button type="button" onclick="toggleInventarioForm()" class="text-xs font-bold text-slate-500 hover:text-slate-800 px-2 py-1">
-                Minimizar
+              <button type="button" onclick="toggleInventarioForm()" aria-label="Minimizar formulario" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">
+                ${getMinimizeIconSVG()}
               </button>
             </div>
-            <p class="text-xs text-slate-500 mb-3">Registra lo que ya tienes en casa y en qué área está. Si se marca Agotado, pasa directo al mandado.</p>
+            <p class="text-xs text-slate-500 mb-3">Registra lo que tienes y en qué área de la casa se encuentra.</p>
 
             <form onsubmit="addInventarioItem(event)" class="space-y-2.5">
               <div class="flex flex-col sm:flex-row gap-2">
@@ -2303,45 +2251,31 @@
                   <option value="Agotado">Agotado</option>
                 </select>
               </div>
-
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div>
-                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Área de la casa</label>
-                  <select
-                    id="inv-area-select"
-                    onchange="toggleOtraAreaInput('inv')"
-                    class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-800">
-                    ${HOUSE_AREAS.map(ar => `<option value="${escapeHTML(ar)}">${escapeHTML(ar)}</option>`).join('')}
-                    <option value="otra">Otra...</option>
-                  </select>
-                  <input
-                    id="inv-area-otra"
-                    type="text"
-                    placeholder="Especificar área..."
-                    class="hidden mt-1.5 w-full px-3 py-2 rounded-xl bg-white border border-indigo-200 text-xs sm:text-sm text-slate-900"
-                  />
-                </div>
-                <div>
-                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nota o cantidad (opcional)</label>
+                <select
+                  id="inv-area"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-semibold text-slate-800">
+                  ${areas.map(a => `<option value="${escapeHTML(a)}">Área: ${escapeHTML(a)}</option>`).join('')}
+                </select>
+                <div class="flex gap-2">
                   <input
                     id="inv-nota"
                     type="text"
-                    placeholder="Ej. Alacena o 2 paquetes"
-                    class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400"
+                    placeholder="Nota o cantidad (opcional)"
+                    class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
                   />
+                  <button
+                    type="submit"
+                    class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs sm:text-sm font-bold transition shrink-0">
+                    Guardar
+                  </button>
                 </div>
               </div>
-
-              <button
-                type="submit"
-                class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-bold transition">
-                + Guardar en inventario
-              </button>
             </form>
           `}
         </section>
 
-        <!-- Filtro por área de la casa en inventario -->
+        <!-- Filtro por área de la casa en Inventario -->
         <section class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
           <span class="text-[11px] font-bold text-slate-500 shrink-0 mr-1">Área:</span>
           <button
@@ -2350,25 +2284,24 @@
             class="px-3 py-1 rounded-full text-xs font-bold shrink-0 transition ${state.inventarioAreaFilter === 'todas' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200'}">
             Todas
           </button>
-          ${areas.map(ar => {
-            const active = state.inventarioAreaFilter.toLowerCase() === ar.toLowerCase();
+          ${areas.map(a => {
+            const active = state.inventarioAreaFilter.toLowerCase() === a.toLowerCase();
             return `
               <button
                 type="button"
-                data-area="${escapeHTML(ar)}"
+                data-area="${escapeHTML(a)}"
                 onclick="setInventarioAreaFilter(this.dataset.area)"
                 class="px-3 py-1 rounded-full text-xs font-bold shrink-0 transition ${active ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200'}">
-                ${escapeHTML(ar)}
+                ${escapeHTML(a)}
               </button>
             `;
           }).join('')}
         </section>
 
-        <!-- Artículos sin comas separadoras -->
         <section class="space-y-2.5">
           ${filteredInv.length === 0 ? `
             <div class="bg-white rounded-3xl p-6 text-center border border-slate-200/70">
-              <p class="text-sm text-slate-500">No hay artículos en el inventario para esta área.</p>
+              <p class="text-sm text-slate-500">No hay artículos en esta área de inventario.</p>
             </div>
           ` : filteredInv.map(item => {
             const isLow = item.estado === 'Agotado' || item.estado === 'Por terminarse' || item.estado === 'Queda poco';
@@ -2382,10 +2315,10 @@
               <div class="bg-white rounded-2xl p-3.5 shadow-soft border border-slate-200/70 flex flex-col gap-2.5">
                 <div class="flex items-start justify-between gap-2">
                   <div class="min-w-0">
-                    <div class="flex items-center gap-1.5 flex-wrap">
+                    <div class="flex items-center gap-2 flex-wrap">
                       <h3 class="text-sm font-bold text-slate-900">${escapeHTML(item.nombre)}</h3>
                       <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${statusClass}">${escapeHTML(item.estado || 'Suficiente')}</span>
-                      ${item.area ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700">${escapeHTML(item.area)}</span>` : ''}
+                      <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">${escapeHTML(item.area || 'Cocina')}</span>
                     </div>
                     ${item.nota ? `<p class="text-xs text-slate-500 mt-0.5">${escapeHTML(item.nota)}</p>` : ''}
                   </div>
@@ -2395,7 +2328,7 @@
                       onclick="openEditInventarioModal('${item.id}')"
                       aria-label="Editar artículo de inventario"
                       title="Editar"
-                      class="p-1.5 rounded-xl text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition">
+                      class="p-1.5 rounded-xl text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition">
                       ${getEditIconSVG()}
                     </button>
                     <button
@@ -2410,6 +2343,15 @@
                   </div>
                 </div>
 
+                ${item.estado === 'Por terminarse' ? `
+                  <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-2 text-xs">
+                    <span class="font-semibold text-amber-900">¿Quieres agregar "${escapeHTML(item.nombre)}" a la lista de mandado?</span>
+                    <button type="button" onclick="moveInventarioToMandado('${item.id}', false)" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold shrink-0">
+                      Agregar
+                    </button>
+                  </div>
+                ` : ''}
+
                 <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
                   <select
                     onchange="updateInventarioEstado('${item.id}', this.value)"
@@ -2423,16 +2365,26 @@
 
                   <button
                     type="button"
-                    onclick="moveInventarioToMandado('${item.id}')"
+                    onclick="moveInventarioToMandado('${item.id}', true)"
                     class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold transition">
                     Pasar a mandado
                   </button>
                 </div>
               </div>
             `;
-          }).join('')}
+          })}
         </section>
       `;
+    }
+
+    function toggleInventarioForm() {
+      state.inventarioFormOpen = !state.inventarioFormOpen;
+      render();
+    }
+
+    function setInventarioAreaFilter(area) {
+      state.inventarioAreaFilter = area || 'todas';
+      render();
     }
 
     function setMandadoSubTab(sub) {
@@ -2449,31 +2401,29 @@
       e.preventDefault();
       const nombreEl = document.getElementById('mandado-nombre');
       const cantEl = document.getElementById('mandado-cantidad');
+      const lugarEl = document.getElementById('mandado-lugar');
+      const otraEl = document.getElementById('mandado-tienda-otra');
+      const extraEl = document.getElementById('mandado-lugares-extra');
+
       const nombre = nombreEl.value.trim();
       if (!nombre) return;
 
-      const selectedPlaces = Array.from(document.querySelectorAll('input[name="mandado-lugar-chk"]:checked'))
-        .map(chk => chk.value.trim())
+      const mainPlace = lugarEl && lugarEl.value === 'Otra'
+        ? ((otraEl && otraEl.value.trim()) || 'Otra')
+        : ((lugarEl && lugarEl.value) || 'Walmart');
+
+      const extraPlaces = (extraEl && extraEl.value ? extraEl.value.split(',') : [])
+        .map(s => s.trim())
         .filter(Boolean);
 
-      const otroChk = document.getElementById('mandado-lugar-otro-chk')?.checked;
-      const otroTxt = (document.getElementById('mandado-lugar-otro-txt')?.value || '').trim();
-      if (otroChk && otroTxt) {
-        otroTxt.split(',').map(s => s.trim()).filter(Boolean).forEach(p => {
-          if (!selectedPlaces.some(x => x.toLowerCase() === p.toLowerCase())) {
-            selectedPlaces.push(p);
-          }
-        });
-      }
-
-      const lugares = selectedPlaces.length > 0 ? selectedPlaces : ['Walmart'];
+      const lugares = Array.from(new Set([mainPlace, ...extraPlaces]));
 
       state.data.mandado.unshift({
         id: generateId('man'),
         nombre,
         cantidad: cantEl.value.trim(),
         lugares,
-        lugar: lugares[0],
+        lugar: lugares[0] || 'Walmart',
         comprado: false
       });
 
@@ -2483,74 +2433,53 @@
       showToast('Agregado a "Falta comprar"', 'success');
     }
 
-    function openEditMandadoModal(id) {
-      const item = state.data.mandado.find(m => m.id === id);
+    function openEditMandadoModal(itemId) {
+      const item = state.data.mandado.find(m => m.id === itemId);
       if (!item) return;
-      const defaultPlaces = ['Costco', "Sam's", 'Walmart', 'Aurrera', 'Smart'];
-      const currentPlaces = getItemPlaces(item);
-      const allPlaces = Array.from(new Set([...defaultPlaces, ...currentPlaces]));
+      const placesArr = getItemPlacesArray(item);
 
       openModal(`
         <div class="p-5 border-b border-slate-100 flex items-center justify-between">
-          <h3 class="text-base font-bold text-slate-900">Editar artículo del mandado</h3>
+          <h3 class="text-base font-bold text-slate-900">Editar artículo de mandado</h3>
           <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">✕</button>
         </div>
-        <form onsubmit="saveEditMandadoForm(event, '${item.id}')" class="p-5 space-y-3.5 overflow-y-auto">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Artículo</label>
-              <input id="edit-mandado-nombre" type="text" required value="${escapeHTML(item.nombre)}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Cantidad</label>
-              <input id="edit-mandado-cantidad" type="text" value="${escapeHTML(item.cantidad || '')}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900" />
-            </div>
-          </div>
 
-          <div class="space-y-1.5">
-            <label class="block text-xs font-bold text-slate-700">Opciones de tienda</label>
-            <div class="flex flex-wrap gap-1.5">
-              ${allPlaces.map(p => {
-                const checked = currentPlaces.some(cp => cp.toLowerCase() === p.toLowerCase());
-                return `
-                  <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 cursor-pointer">
-                    <input type="checkbox" name="edit-mandado-lugar-chk" value="${escapeHTML(p)}" ${checked ? 'checked' : ''} class="rounded text-emerald-600" />
-                    <span>${escapeHTML(p)}</span>
-                  </label>
-                `;
-              }).join('')}
-            </div>
-            <input id="edit-mandado-lugar-extra" type="text" placeholder="Agregar otra tienda (opcional)..." class="w-full px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm text-slate-900" />
+        <form onsubmit="saveEditMandadoForm(event, '${item.id}')" class="p-5 space-y-3.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nombre</label>
+            <input id="edit-man-nombre" type="text" required value="${escapeHTML(item.nombre)}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900" />
           </div>
-
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Cantidad</label>
+            <input id="edit-man-cantidad" type="text" value="${escapeHTML(item.cantidad || '')}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Opciones de tiendas (separadas por coma)</label>
+            <input id="edit-man-lugares" type="text" value="${escapeHTML(placesArr.join(', '))}" placeholder="Ej. Walmart, Smart, Costco" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900" />
+          </div>
           <div class="pt-2 flex gap-2">
             <button type="button" onclick="closeModal()" class="flex-1 py-3 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold">Cancelar</button>
-            <button type="submit" class="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">Guardar cambios</button>
+            <button type="submit" class="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">Guardar</button>
           </div>
         </form>
       `);
     }
 
-    function saveEditMandadoForm(e, id) {
+    function saveEditMandadoForm(e, itemId) {
       e.preventDefault();
-      const item = state.data.mandado.find(m => m.id === id);
+      const item = state.data.mandado.find(m => m.id === itemId);
       if (!item) return;
 
-      const nombre = document.getElementById('edit-mandado-nombre').value.trim();
+      const nombre = document.getElementById('edit-man-nombre').value.trim();
       if (!nombre) return;
-      const cantidad = document.getElementById('edit-mandado-cantidad').value.trim();
 
-      const places = Array.from(document.querySelectorAll('input[name="edit-mandado-lugar-chk"]:checked'))
-        .map(c => c.value.trim())
+      const cantidad = document.getElementById('edit-man-cantidad').value.trim();
+      const lugares = document.getElementById('edit-man-lugares').value
+        .split(',')
+        .map(s => s.trim())
         .filter(Boolean);
-      const extra = (document.getElementById('edit-mandado-lugar-extra')?.value || '').trim();
-      if (extra) {
-        extra.split(',').map(s => s.trim()).filter(Boolean).forEach(p => {
-          if (!places.some(x => x.toLowerCase() === p.toLowerCase())) places.push(p);
-        });
-      }
 
-      const finalPlaces = places.length > 0 ? places : ['Walmart'];
+      const finalPlaces = lugares.length > 0 ? lugares : ['Walmart'];
       item.nombre = nombre;
       item.cantidad = cantidad;
       item.lugares = finalPlaces;
@@ -2587,97 +2516,99 @@
       e.preventDefault();
       const nombreEl = document.getElementById('inv-nombre');
       const estadoEl = document.getElementById('inv-estado');
-      const areaSel = document.getElementById('inv-area-select');
-      const areaOtra = document.getElementById('inv-area-otra');
+      const areaEl = document.getElementById('inv-area');
       const notaEl = document.getElementById('inv-nota');
       const nombre = nombreEl.value.trim();
       if (!nombre) return;
 
       const estado = estadoEl ? (estadoEl.value || 'Suficiente') : 'Suficiente';
-      let area = areaSel ? areaSel.value : 'Cocina';
-      if (area === 'otra') {
-        area = (areaOtra?.value || '').trim() || 'Otra área';
-      }
-      const nota = notaEl ? notaEl.value.trim() : '';
+      const area = areaEl ? (areaEl.value || 'Cocina') : 'Cocina';
 
       state.data.inventario.unshift({
         id: generateId('inv'),
         nombre,
         estado,
         area,
-        nota
+        nota: notaEl ? notaEl.value.trim() : ''
       });
 
       if (estado === 'Agotado') {
-        addToMandadoFromInventory(nombre, nota);
+        const alreadyPending = state.data.mandado.some(
+          m => !m.comprado && m.nombre.trim().toLowerCase() === nombre.toLowerCase()
+        );
+        if (!alreadyPending) {
+          state.data.mandado.unshift({
+            id: generateId('man'),
+            nombre,
+            cantidad: notaEl ? notaEl.value.trim() : '',
+            lugares: ['Walmart'],
+            lugar: 'Walmart',
+            comprado: false
+          });
+        }
       }
 
       state.inventarioFormOpen = false;
       saveState();
       render();
-      showToast(estado === 'Agotado' ? `"${nombre}" está Agotado y pasó al mandado` : 'Guardado en inventario', 'success');
+      showToast(estado === 'Agotado' ? 'Guardado en inventario y pasado automáticamente al mandado' : 'Guardado en inventario', 'success');
     }
 
-    function openEditInventarioModal(id) {
-      const item = state.data.inventario.find(i => i.id === id);
+    function openEditInventarioModal(itemId) {
+      const item = state.data.inventario.find(i => i.id === itemId);
       if (!item) return;
-      const isStdArea = HOUSE_AREAS.some(a => a.toLowerCase() === (item.area || '').toLowerCase());
+      const areas = ['Cocina', 'Sala', 'Cuarto', 'Baño', 'Patio', 'Lavandería', 'Alacena'];
 
       openModal(`
         <div class="p-5 border-b border-slate-100 flex items-center justify-between">
           <h3 class="text-base font-bold text-slate-900">Editar artículo de inventario</h3>
           <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">✕</button>
         </div>
-        <form onsubmit="saveEditInventarioForm(event, '${item.id}')" class="p-5 space-y-3.5 overflow-y-auto">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Nombre</label>
-              <input id="edit-inv-nombre" type="text" required value="${escapeHTML(item.nombre)}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900" />
-            </div>
+
+        <form onsubmit="saveEditInventarioForm(event, '${item.id}')" class="p-5 space-y-3.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nombre</label>
+            <input id="edit-inv-nombre" type="text" required value="${escapeHTML(item.nombre)}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">Estado</label>
-              <select id="edit-inv-estado" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800">
+              <select id="edit-inv-estado" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-800">
                 <option value="Suficiente" ${item.estado === 'Suficiente' ? 'selected' : ''}>Suficiente</option>
                 <option value="Queda poco" ${item.estado === 'Queda poco' ? 'selected' : ''}>Queda poco</option>
                 <option value="Por terminarse" ${item.estado === 'Por terminarse' ? 'selected' : ''}>Por terminarse</option>
                 <option value="Agotado" ${item.estado === 'Agotado' ? 'selected' : ''}>Agotado</option>
               </select>
             </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Área de la casa</label>
+              <select id="edit-inv-area" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-800">
+                ${areas.map(a => `<option value="${escapeHTML(a)}" ${(item.area || 'Cocina').toLowerCase() === a.toLowerCase() ? 'selected' : ''}>${escapeHTML(a)}</option>`).join('')}
+              </select>
+            </div>
           </div>
-
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Área de la casa</label>
-            <select id="edit-inv-area-select" onchange="toggleOtraAreaInput('edit-inv')" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-800">
-              ${HOUSE_AREAS.map(ar => `<option value="${escapeHTML(ar)}" ${isStdArea && (item.area || '').toLowerCase() === ar.toLowerCase() ? 'selected' : ''}>${escapeHTML(ar)}</option>`).join('')}
-              <option value="otra" ${!isStdArea ? 'selected' : ''}>Otra...</option>
-            </select>
-            <input id="edit-inv-area-otra" type="text" value="${!isStdArea ? escapeHTML(item.area || '') : ''}" placeholder="Especificar área..." class="${!isStdArea ? '' : 'hidden'} mt-1.5 w-full px-3 py-2 rounded-xl bg-white border border-indigo-200 text-xs sm:text-sm text-slate-900" />
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nota</label>
+            <input id="edit-inv-nota" type="text" value="${escapeHTML(item.nota || '')}" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900" />
           </div>
-
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Nota o cantidad</label>
-            <input id="edit-inv-nota" type="text" value="${escapeHTML(item.nota || '')}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900" />
-          </div>
-
           <div class="pt-2 flex gap-2">
             <button type="button" onclick="closeModal()" class="flex-1 py-3 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold">Cancelar</button>
-            <button type="submit" class="flex-1 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold">Guardar cambios</button>
+            <button type="submit" class="flex-1 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold">Guardar</button>
           </div>
         </form>
       `);
     }
 
-    function saveEditInventarioForm(e, id) {
+    function saveEditInventarioForm(e, itemId) {
       e.preventDefault();
-      const item = state.data.inventario.find(i => i.id === id);
+      const item = state.data.inventario.find(i => i.id === itemId);
       if (!item) return;
 
       const nombre = document.getElementById('edit-inv-nombre').value.trim();
       if (!nombre) return;
-      const estado = document.getElementById('edit-inv-estado').value || 'Suficiente';
-      const selArea = document.getElementById('edit-inv-area-select').value;
-      const otraArea = (document.getElementById('edit-inv-area-otra')?.value || '').trim();
-      const area = selArea === 'otra' ? (otraArea || 'Otra área') : selArea;
+
+      const estado = document.getElementById('edit-inv-estado').value;
+      const area = document.getElementById('edit-inv-area').value;
       const nota = document.getElementById('edit-inv-nota').value.trim();
 
       item.nombre = nombre;
@@ -2686,29 +2617,25 @@
       item.nota = nota;
 
       if (estado === 'Agotado') {
-        addToMandadoFromInventory(nombre, nota);
+        const alreadyPending = state.data.mandado.some(
+          m => !m.comprado && m.nombre.trim().toLowerCase() === nombre.toLowerCase()
+        );
+        if (!alreadyPending) {
+          state.data.mandado.unshift({
+            id: generateId('man'),
+            nombre,
+            cantidad: nota,
+            lugares: ['Walmart'],
+            lugar: 'Walmart',
+            comprado: false
+          });
+        }
       }
 
       saveState();
       closeModal();
       render();
-      showToast('Artículo de inventario actualizado', 'success');
-    }
-
-    function addToMandadoFromInventory(nombre, nota = '') {
-      const alreadyPending = state.data.mandado.some(
-        m => !m.comprado && m.nombre.trim().toLowerCase() === nombre.trim().toLowerCase()
-      );
-      if (!alreadyPending) {
-        state.data.mandado.unshift({
-          id: generateId('man'),
-          nombre,
-          cantidad: nota || '',
-          lugares: ['Walmart'],
-          lugar: 'Walmart',
-          comprado: false
-        });
-      }
+      showToast('Inventario actualizado', 'success');
     }
 
     function updateInventarioEstado(id, nuevoEstado) {
@@ -2717,57 +2644,55 @@
       item.estado = nuevoEstado;
 
       if (nuevoEstado === 'Agotado') {
-        addToMandadoFromInventory(item.nombre, item.nota || '');
+        const alreadyPending = state.data.mandado.some(
+          m => !m.comprado && m.nombre.trim().toLowerCase() === item.nombre.trim().toLowerCase()
+        );
+        if (!alreadyPending) {
+          state.data.mandado.unshift({
+            id: generateId('man'),
+            nombre: item.nombre,
+            cantidad: item.nota || '',
+            lugares: ['Walmart'],
+            lugar: 'Walmart',
+            comprado: false
+          });
+        }
         saveState();
         render();
-        showToast(`"${item.nombre}" está Agotado y se pasó automáticamente al mandado`, 'success');
+        showToast(`"${item.nombre}" marcado Agotado y pasado automáticamente al mandado`, 'success');
         return;
       }
 
       saveState();
       render();
-
-      if (nuevoEstado === 'Por terminarse') {
-        openModal(`
-          <div class="p-5 space-y-4">
-            <h3 class="text-base font-bold text-slate-900">"${escapeHTML(item.nombre)}" está por terminarse</h3>
-            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              ¿Quieres agregarlo a la lista de mandado?
-            </p>
-            <div class="flex gap-2.5 pt-1">
-              <button type="button" onclick="closeModal()" class="flex-1 py-3 rounded-xl bg-slate-100 text-slate-800 text-sm font-bold">
-                No, por ahora
-              </button>
-              <button type="button" onclick="confirmAddExpiringToMandado('${item.id}')" class="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">
-                Sí, agregar al mandado
-              </button>
-            </div>
-          </div>
-        `);
-      }
     }
 
-    function confirmAddExpiringToMandado(id) {
-      const item = state.data.inventario.find(i => i.id === id);
-      if (item) {
-        addToMandadoFromInventory(item.nombre, item.nota || '');
-        saveState();
-      }
-      closeModal();
-      render();
-      showToast('Agregado a la lista de mandado', 'success');
-    }
-
-    function moveInventarioToMandado(id) {
+    function moveInventarioToMandado(id, markAgotado = true) {
       const item = state.data.inventario.find(i => i.id === id);
       if (!item) return;
 
-      item.estado = 'Agotado';
-      addToMandadoFromInventory(item.nombre, item.nota || '');
+      if (markAgotado) {
+        item.estado = 'Agotado';
+      }
+
+      const alreadyPending = state.data.mandado.some(
+        m => !m.comprado && m.nombre.trim().toLowerCase() === item.nombre.trim().toLowerCase()
+      );
+
+      if (!alreadyPending) {
+        state.data.mandado.unshift({
+          id: generateId('man'),
+          nombre: item.nombre,
+          cantidad: item.nota || '',
+          lugares: ['Walmart'],
+          lugar: 'Walmart',
+          comprado: false
+        });
+      }
 
       saveState();
       render();
-      showToast(`"${item.nombre}" pasó a Falta comprar y se marcó Agotado`, 'success');
+      showToast(`"${item.nombre}" agregado a Falta comprar`, 'success');
     }
 
     function deleteInventarioItem(id) {
@@ -2779,72 +2704,6 @@
     // --------------------------------------------------------------------------
     // 4. VISTA RECIBOS POR PAGAR + SUSCRIPCIONES ACTIVAS
     // --------------------------------------------------------------------------
-
-    function getMinimizeIconSVG(isMinimized = false) {
-      if (isMinimized) {
-        return `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
-        </svg>`;
-      }
-      return `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25" />
-      </svg>`;
-    }
-
-    function doesSubscriptionApplyToMonth(sub, ym) {
-      if (!sub || sub.cancelada) return false;
-      const monto = Number(sub.monto) || 0;
-      if (monto <= 0) return false;
-      const start = parseISODateLocal(sub.fechaCobro);
-      if (!start || !ym || !ym.includes('-')) return true;
-      const [ty, tm] = ym.split('-').map(n => parseInt(n, 10));
-      if (isNaN(ty) || isNaN(tm)) return true;
-
-      const targetIndex = ty * 12 + (tm - 1);
-      const startIndex = start.getFullYear() * 12 + start.getMonth();
-      if (targetIndex < startIndex) return false;
-
-      const rec = sub.recurrencia || 'mensual';
-      if (rec === 'anual') {
-        return (targetIndex - startIndex) % 12 === 0;
-      }
-      if (rec === 'semanal') {
-        return true;
-      }
-      return true;
-    }
-
-    function evaluateSubscriptionRenewal(sub, today = getTodayDate()) {
-      const startToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-      const base = parseISODateLocal(sub.fechaCobro) || startToday;
-      const rec = sub.recurrencia || 'mensual';
-      const msPerDay = 1000 * 60 * 60 * 24;
-
-      let nextCharge = new Date(base.getFullYear(), base.getMonth(), base.getDate());
-      if (rec === 'semanal') {
-        while (nextCharge < startToday) {
-          nextCharge.setDate(nextCharge.getDate() + 7);
-        }
-      } else if (rec === 'anual') {
-        while (nextCharge < startToday) {
-          nextCharge.setFullYear(nextCharge.getFullYear() + 1);
-        }
-      } else {
-        while (nextCharge < startToday) {
-          nextCharge = new Date(nextCharge.getFullYear(), nextCharge.getMonth() + 1, nextCharge.getDate());
-        }
-      }
-
-      const daysUntilCharge = Math.round((nextCharge - startToday) / msPerDay);
-      const isDueSoon = !sub.cancelada && daysUntilCharge >= 0 && daysUntilCharge <= 3;
-
-      return {
-        nextCharge,
-        daysUntilCharge,
-        isDueSoon,
-        recurrenciaLabel: rec === 'semanal' ? 'Semanal' : rec === 'anual' ? 'Anual' : 'Mensual'
-      };
-    }
 
     function getCardOptionsForDomiciliacion() {
       const opts = [];
@@ -2863,199 +2722,18 @@
       const suscripciones = state.data.suscripciones;
       const cardOptions = getCardOptionsForDomiciliacion();
 
-      // Alertas visibles de recibos domiciliados a 1 día de vencer
       const domAlerts = recibos
         .map(r => ({ r, info: evaluateReceipt(r, today) }))
         .filter(x => x.info.domiciliadoAlert);
 
-      // Alertas de suscripciones próximas a cobrarse por si desea cancelarse
-      const subDueSoonAlerts = suscripciones
-        .map(sub => ({ sub, info: evaluateSubscriptionRenewal(sub, today) }))
-        .filter(x => x.info.isDueSoon);
-
-      const recibosHTML = recibos.length === 0
-        ? `
-          <div class="bg-white rounded-3xl p-6 text-center border border-slate-200/70">
-            <p class="text-sm text-slate-500">No tienes recibos registrados aún.</p>
-          </div>
-        `
-        : recibos.map(r => {
-          const info = evaluateReceipt(r, today);
-          const isItemMin = state.collapsedReceiptIds.includes(r.id);
-          let cardStyle = 'bg-white border-slate-200/70';
-          let pillStyle = 'bg-slate-100 text-slate-700';
-
-          if (info.status === 'pagado') {
-            pillStyle = 'bg-emerald-100 text-emerald-800';
-          } else if (info.status === 'vencido' || info.domiciliadoAlert) {
-            cardStyle = 'bg-rose-50/60 border-rose-200';
-            pillStyle = 'bg-rose-100 text-rose-800';
-          } else if (info.status === 'activo') {
-            cardStyle = 'bg-amber-50/60 border-amber-200';
-            pillStyle = 'bg-amber-100 text-amber-900';
-          } else if (info.status === 'programado') {
-            pillStyle = 'bg-sky-100 text-sky-800';
-          }
-
-          return `
-            <div class="rounded-3xl p-4 shadow-soft border ${cardStyle} space-y-2.5">
-              <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="flex items-center gap-2 flex-wrap">
-                    <h3 class="text-base font-bold text-slate-900">${escapeHTML(r.nombre)}</h3>
-                    <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${pillStyle}">${escapeHTML(info.label)}</span>
-                  </div>
-                  ${isItemMin ? `
-                    <p class="text-xs font-semibold text-slate-700 mt-1">
-                      Vence: <strong>${info.vencimiento ? formatShortDateES(toISODateLocal(info.vencimiento)) : '-'}</strong>
-                    </p>
-                  ` : `
-                    <div class="flex items-center gap-2 flex-wrap mt-1">
-                      ${r.domiciliado
-                        ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700">Domiciliado a: ${escapeHTML(r.tarjetaDomiciliada || 'Sin tarjeta')}</span>`
-                        : `<span class="text-[11px] font-medium text-slate-500">Pago manual</span>`
-                      }
-                    </div>
-                    <p class="text-xs text-slate-600 mt-1">
-                      Llega: <strong class="font-semibold">${formatShortDateES(r.fechaLlegada)}</strong> · Plazo: <strong class="font-semibold">${r.diasParaPagar} días</strong>
-                      ${info.vencimiento ? `· Vence: <strong class="font-semibold">${formatShortDateES(toISODateLocal(info.vencimiento))}</strong>` : ''}
-                    </p>
-                    ${r.nota ? `<p class="text-xs text-slate-500 mt-0.5">${escapeHTML(r.nota)}</p>` : ''}
-                  `}
-                </div>
-
-                <div class="flex items-center gap-1.5 shrink-0">
-                  <div class="text-right mr-1">
-                    ${r.monto ? `<p class="text-base font-extrabold text-slate-900">${formatMoney(r.monto)}</p>` : `<p class="text-xs text-slate-400">Sin monto</p>`}
-                  </div>
-                  <button
-                    type="button"
-                    onclick="toggleSingleReceiptMinimize('${r.id}')"
-                    aria-label="${isItemMin ? 'Expandir recibo' : 'Minimizar recibo'}"
-                    title="${isItemMin ? 'Expandir' : 'Minimizar'}"
-                    class="p-2 rounded-xl text-slate-500 hover:bg-slate-100 transition">
-                    ${getMinimizeIconSVG(isItemMin)}
-                  </button>
-                </div>
-              </div>
-
-              ${!isItemMin ? `
-                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/60">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onclick="toggleReciboPagado('${r.id}')"
-                      class="px-3.5 py-2 rounded-xl text-xs font-bold active:scale-95 transition ${r.pagado ? 'bg-slate-200 text-slate-800 hover:bg-slate-300' : 'bg-emerald-600 text-white hover:bg-emerald-700'}">
-                      ${r.pagado ? 'Marcar pendiente' : 'Marcar pagado'}
-                    </button>
-                    <button
-                      type="button"
-                      onclick="openEditReciboModal('${r.id}')"
-                      aria-label="Editar recibo"
-                      title="Editar recibo"
-                      class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 active:scale-95 transition">
-                      ${getEditIconSVG()}
-                    </button>
-                  </div>
-
-                  <button
-                    type="button"
-                    onclick="deleteRecibo('${r.id}')"
-                    aria-label="Eliminar recibo"
-                    class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
-                    </svg>
-                  </button>
-                </div>
-              ` : ''}
-            </div>
-          `;
-        }).join('');
-
-      const suscripcionesHTML = suscripciones.length === 0
-        ? `
-          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 text-center">
-            <p class="text-xs sm:text-sm text-slate-500">No tienes suscripciones registradas aún.</p>
-          </div>
-        `
-        : suscripciones.map(sub => {
-          const bg = sub.color || '#6366f1';
-          const light = isLightColor(bg);
-          const badgeText = light ? 'text-slate-900' : 'text-white';
-          const inicial = (sub.nombre || 'S').trim().charAt(0).toUpperCase();
-          const isSubMin = state.collapsedSubscriptionIds.includes(sub.id);
-          const renewal = evaluateSubscriptionRenewal(sub, today);
-          const isCanceled = Boolean(sub.cancelada);
-
-          return `
-            <div class="rounded-2xl p-3.5 bg-slate-50/90 border border-slate-200/80 space-y-2.5 ${isCanceled ? 'opacity-70' : ''}">
-              <div class="flex items-center justify-between gap-3">
-                <div class="flex items-center gap-3 min-w-0">
-                  <span class="w-10 h-10 rounded-2xl flex items-center justify-center font-extrabold text-base shadow-sm shrink-0 ${badgeText}" style="background-color:${escapeHTML(bg)};">
-                    ${escapeHTML(inicial)}
-                  </span>
-                  <div class="min-w-0">
-                    <div class="flex items-center gap-2 flex-wrap">
-                      <p class="text-sm font-bold text-slate-900 truncate ${isCanceled ? 'line-through text-slate-500' : ''}">${escapeHTML(sub.nombre)}</p>
-                      <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isCanceled ? 'bg-slate-200 text-slate-700' : 'bg-indigo-100 text-indigo-800'}">
-                        ${isCanceled ? 'Cancelada' : renewal.recurrenciaLabel}
-                      </span>
-                      ${renewal.isDueSoon ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">Cobro próximo (${renewal.daysUntilCharge === 0 ? 'hoy' : `${renewal.daysUntilCharge}d`})</span>` : ''}
-                    </div>
-                    ${!isSubMin ? `
-                      <p class="text-xs text-slate-600 mt-0.5">
-                        Cobro: <strong>${formatShortDateES(sub.fechaCobro)}</strong> · Próx.: <strong>${formatShortDateES(toISODateLocal(renewal.nextCharge))}</strong>
-                        ${sub.nota ? ` · ${escapeHTML(sub.nota)}` : ''}
-                      </p>
-                    ` : ''}
-                  </div>
-                </div>
-                <div class="flex items-center gap-1.5 shrink-0">
-                  ${sub.monto ? `<span class="text-sm font-extrabold text-slate-900">${formatMoney(sub.monto)}</span>` : ''}
-                  <button
-                    type="button"
-                    onclick="toggleSingleSubscriptionMinimize('${sub.id}')"
-                    aria-label="${isSubMin ? 'Expandir suscripción' : 'Minimizar suscripción'}"
-                    title="${isSubMin ? 'Expandir' : 'Minimizar'}"
-                    class="p-1.5 rounded-xl text-slate-500 hover:bg-slate-200/70 transition">
-                    ${getMinimizeIconSVG(isSubMin)}
-                  </button>
-                </div>
-              </div>
-
-              ${!isSubMin ? `
-                <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70">
-                  <div class="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onclick="toggleSuscripcionCancelada('${sub.id}')"
-                      class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${isCanceled ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-900 hover:bg-amber-200'}">
-                      ${isCanceled ? 'Reactivar' : 'Marcar cancelada'}
-                    </button>
-                    <button
-                      type="button"
-                      onclick="openEditSuscripcionModal('${sub.id}')"
-                      aria-label="Editar suscripción"
-                      title="Editar suscripción"
-                      class="p-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">
-                      ${getEditIconSVG()}
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    onclick="deleteSuscripcion('${sub.id}')"
-                    aria-label="Eliminar suscripción"
-                    class="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                  </button>
-                </div>
-              ` : ''}
-            </div>
-          `;
-        }).join('');
+      const upcomingSubAlerts = suscripciones.filter(sub => {
+        if (sub.cancelada || !sub.fechaCobro) return false;
+        const due = parseISODateLocal(sub.fechaCobro);
+        if (!due) return false;
+        const startToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+        const days = Math.round((due - startToday) / (1000 * 60 * 60 * 24));
+        return days >= 0 && days <= 3;
+      });
 
       return `
         ${domAlerts.length > 0 ? `
@@ -3072,26 +2750,21 @@
           </section>
         ` : ''}
 
-        ${subDueSoonAlerts.length > 0 ? `
-          <section class="rounded-3xl p-4 bg-amber-50 border border-amber-200 shadow-soft space-y-2">
+        ${upcomingSubAlerts.length > 0 ? `
+          <section class="rounded-3xl p-4 bg-amber-50 border border-amber-200 shadow-soft space-y-1.5">
             <div class="flex items-center gap-2">
-              <span class="h-6 w-6 rounded-full bg-amber-600 text-white text-xs font-extrabold flex items-center justify-center shrink-0">!</span>
-              <h2 class="text-sm font-bold text-amber-950">Aviso de cobro próximo en suscripciones</h2>
+              <span class="h-6 w-6 rounded-full bg-amber-500 text-white text-xs font-extrabold flex items-center justify-center shrink-0">!</span>
+              <h2 class="text-sm font-bold text-amber-950">Próximo cobro de suscripción (revisa si deseas cancelar)</h2>
             </div>
-            ${subDueSoonAlerts.map(({ sub, info }) => `
-              <div class="flex items-center justify-between gap-2 text-xs">
-                <span class="font-semibold text-amber-900">
-                  ${escapeHTML(sub.nombre)} — cobro ${info.daysUntilCharge === 0 ? 'hoy' : `en ${info.daysUntilCharge} ${info.daysUntilCharge === 1 ? 'día' : 'días'}`} (${formatShortDateES(toISODateLocal(info.nextCharge))})
-                </span>
-                <button type="button" onclick="toggleSuscripcionCancelada('${sub.id}')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold shrink-0">
-                  Cancelar
-                </button>
-              </div>
+            ${upcomingSubAlerts.map(s => `
+              <p class="text-xs font-semibold text-amber-900">
+                ${escapeHTML(s.nombre)} · Cobro: ${formatShortDateES(s.fechaCobro)}${s.monto ? ` (${formatMoney(s.monto)})` : ''}
+              </p>
             `).join('')}
           </section>
         ` : ''}
 
-        <!-- Apartado de agregar recibo minimizado por defecto: solo botón al inicio -->
+        <!-- Formulario para registrar recibo minimizado hasta hacer clic -->
         <section class="bg-white rounded-3xl p-4 shadow-soft border border-slate-200/70">
           ${!state.recibosFormOpen ? `
             <button
@@ -3099,7 +2772,7 @@
               onclick="toggleRecibosForm()"
               class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
               ${getCartMiniIconHTML()}
-              <span>+ Agregar un recibo</span>
+              <span>+ Agregar recibo</span>
             </button>
           ` : `
             <div class="flex items-center justify-between gap-2 mb-1">
@@ -3109,17 +2782,12 @@
                 </span>
                 <h2 class="text-sm font-bold text-slate-900">Registrar recibo por pagar</h2>
               </div>
-              <button
-                type="button"
-                onclick="toggleRecibosForm()"
-                aria-label="Minimizar formulario de recibo"
-                title="Minimizar"
-                class="p-1.5 rounded-xl text-slate-500 hover:bg-slate-100 transition">
-                ${getMinimizeIconSVG(false)}
+              <button type="button" onclick="toggleRecibosForm()" aria-label="Minimizar formulario" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">
+                ${getMinimizeIconSVG()}
               </button>
             </div>
             <p class="text-xs text-slate-500 mb-3">
-              Aparecerá en Inicio y aquí hasta marcarlo como pagado. Si está domiciliado, te avisará 1 día antes de vencer.
+              Si está domiciliado, se vincula a una tarjeta y se programa en automático al siguiente mes.
             </p>
 
             <form onsubmit="addRecibo(event)" class="space-y-2.5">
@@ -3166,7 +2834,6 @@
                 </div>
               </div>
 
-              <!-- Botón / Selector de domiciliado y tarjeta -->
               <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-xs font-bold text-slate-800">¿Está domiciliado?</span>
@@ -3180,7 +2847,7 @@
                   </button>
                 </div>
                 <div id="recibo-dom-card-wrap" class="hidden">
-                  <label for="recibo-tarjeta-dom" class="block text-[11px] font-semibold text-slate-600 mb-1">Tarjeta domiciliada (se programa en automático al siguiente mes)</label>
+                  <label for="recibo-tarjeta-dom" class="block text-[11px] font-semibold text-slate-600 mb-1">Tarjeta domiciliada</label>
                   <select
                     id="recibo-tarjeta-dom"
                     class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-semibold text-slate-800">
@@ -3202,56 +2869,229 @@
               <button
                 type="submit"
                 class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-bold shadow-sm transition">
-                + Guardar recibo
+                Guardar recibo
               </button>
             </form>
           `}
         </section>
 
-        <!-- Menú desplegable de Recibos por pagar -->
+        <!-- Menú desplegable de recibos por pagar -->
         <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70 space-y-3">
           <div class="flex items-center justify-between gap-2">
             <div>
-              <h2 class="text-sm sm:text-base font-bold text-slate-900">Recibos por pagar (${recibos.length})</h2>
-              <p class="text-xs text-slate-500">Minimiza el menú o cada recibo para ver solo total y vencimiento</p>
+              <h2 class="text-sm sm:text-base font-bold text-slate-900">Recibos registrados (${recibos.length})</h2>
+              <p class="text-xs text-slate-500">Minimiza cada recibo para ver solo total y vencimiento</p>
             </div>
             <button
               type="button"
               onclick="toggleRecibosListSection()"
-              aria-label="${state.recibosListOpen ? 'Minimizar recibos' : 'Expandir recibos'}"
-              title="${state.recibosListOpen ? 'Minimizar' : 'Expandir'}"
-              class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition shrink-0">
-              ${getMinimizeIconSVG(!state.recibosListOpen)}
+              aria-label="Minimizar menú de recibos"
+              title="Minimizar / expandir"
+              class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+              ${getMinimizeIconSVG()}
             </button>
           </div>
-          ${state.recibosListOpen ? `<div class="space-y-2.5">${recibosHTML}</div>` : ''}
+
+          ${state.recibosListOpen ? `
+            <div class="space-y-2.5">
+              ${recibos.length === 0 ? `
+                <div class="rounded-2xl bg-slate-50 border border-slate-200 p-6 text-center">
+                  <p class="text-sm text-slate-500">No tienes recibos registrados aún.</p>
+                </div>
+              ` : recibos.map(r => {
+                const info = evaluateReceipt(r, today);
+                const isMinimized = state.collapsedReceiptIds.includes(r.id);
+                const vencStr = info.vencimiento ? formatShortDateES(toISODateLocal(info.vencimiento)) : '-';
+
+                if (isMinimized) {
+                  return `
+                    <div class="rounded-2xl p-3.5 bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <p class="text-sm font-bold text-slate-900 truncate">${escapeHTML(r.nombre)}</p>
+                        <p class="text-xs font-semibold text-rose-700">Vence: ${escapeHTML(vencStr)} · ${escapeHTML(info.label)}</p>
+                      </div>
+                      <div class="flex items-center gap-2 shrink-0">
+                        <span class="text-sm font-extrabold text-slate-900">${r.monto ? formatMoney(r.monto) : 'Sin monto'}</span>
+                        <button
+                          type="button"
+                          onclick="toggleReceiptItemMinimize('${r.id}')"
+                          aria-label="Expandir recibo"
+                          title="Expandir"
+                          class="p-1.5 rounded-xl bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 transition">
+                          ${getMinimizeIconSVG()}
+                        </button>
+                      </div>
+                    </div>
+                  `;
+                }
+
+                let cardStyle = 'bg-slate-50/70 border-slate-200/80';
+                let pillStyle = 'bg-slate-100 text-slate-700';
+
+                if (info.status === 'pagado') {
+                  pillStyle = 'bg-emerald-100 text-emerald-800';
+                } else if (info.status === 'vencido' || info.domiciliadoAlert) {
+                  cardStyle = 'bg-rose-50/60 border-rose-200';
+                  pillStyle = 'bg-rose-100 text-rose-800';
+                } else if (info.status === 'activo') {
+                  cardStyle = 'bg-amber-50/60 border-amber-200';
+                  pillStyle = 'bg-amber-100 text-amber-900';
+                } else if (info.status === 'programado') {
+                  pillStyle = 'bg-sky-100 text-sky-800';
+                }
+
+                return `
+                  <div class="rounded-3xl p-4 border ${cardStyle} space-y-3">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                          <h3 class="text-base font-bold text-slate-900">${escapeHTML(r.nombre)}</h3>
+                          <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${pillStyle}">${escapeHTML(info.label)}</span>
+                        </div>
+                        <div class="flex items-center gap-2 flex-wrap mt-1">
+                          ${r.domiciliado
+                            ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700">Domiciliado${r.tarjetaDomiciliada ? ` · ${escapeHTML(r.tarjetaDomiciliada)}` : ''}</span>`
+                            : `<span class="text-[11px] font-medium text-slate-500">Pago manual</span>`
+                          }
+                        </div>
+                        <p class="text-xs text-slate-600 mt-1">
+                          Llega: <strong class="font-semibold">${formatShortDateES(r.fechaLlegada)}</strong> · Plazo: <strong class="font-semibold">${r.diasParaPagar} días</strong>
+                          · Vence: <strong class="font-semibold">${escapeHTML(vencStr)}</strong>
+                        </p>
+                        ${r.nota ? `<p class="text-xs text-slate-500 mt-0.5">${escapeHTML(r.nota)}</p>` : ''}
+                      </div>
+
+                      <div class="text-right shrink-0">
+                        ${r.monto ? `<p class="text-base font-extrabold text-slate-900">${formatMoney(r.monto)}</p>` : `<p class="text-xs text-slate-400">Sin monto</p>`}
+                      </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/60">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onclick="toggleReciboPagado('${r.id}')"
+                          class="px-3.5 py-2 rounded-xl text-xs font-bold active:scale-95 transition ${r.pagado ? 'bg-slate-200 text-slate-800 hover:bg-slate-300' : 'bg-emerald-600 text-white hover:bg-emerald-700'}">
+                          ${r.pagado ? 'Marcar pendiente' : 'Marcar pagado'}
+                        </button>
+                        <button
+                          type="button"
+                          onclick="openEditReciboModal('${r.id}')"
+                          aria-label="Editar recibo"
+                          title="Editar recibo"
+                          class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                          ${getEditIconSVG()}
+                        </button>
+                      </div>
+
+                      <div class="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onclick="toggleReceiptItemMinimize('${r.id}')"
+                          aria-label="Minimizar recibo"
+                          title="Minimizar (solo total y vencimiento)"
+                          class="p-2 rounded-xl text-slate-500 hover:bg-slate-200/70 transition">
+                          ${getMinimizeIconSVG()}
+                        </button>
+                        <button
+                          type="button"
+                          onclick="deleteRecibo('${r.id}')"
+                          aria-label="Eliminar recibo"
+                          class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+                          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : ''}
         </section>
 
-        <!-- Apartado de Suscripciones Activas (menú desplegable) -->
+        <!-- Apartado de Suscripciones Activas con recurrencia, cancelación, edición y minimizado -->
         <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70 space-y-3">
           <div class="flex items-center justify-between gap-2">
             <div>
-              <h2 class="text-sm sm:text-base font-bold text-slate-900">Suscripciones activas (${suscripciones.filter(s => !s.cancelada).length})</h2>
-              <p class="text-xs text-slate-500">Se suman al gasto mensual hasta marcarse como canceladas</p>
+              <h2 class="text-sm sm:text-base font-bold text-slate-900">Suscripciones</h2>
+              <p class="text-xs text-slate-500">Se suman al gasto mensual mientras no estén canceladas</p>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onclick="toggleSuscripcionesListSection()"
+                aria-label="Minimizar menú de suscripciones"
+                title="Minimizar / expandir"
+                class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                ${getMinimizeIconSVG()}
+              </button>
               <button
                 type="button"
                 onclick="openSuscripcionModal()"
                 class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-xs font-bold transition">
                 + Nueva
               </button>
-              <button
-                type="button"
-                onclick="toggleSuscripcionesListSection()"
-                aria-label="${state.suscripcionesListOpen ? 'Minimizar suscripciones' : 'Expandir suscripciones'}"
-                title="${state.suscripcionesListOpen ? 'Minimizar' : 'Expandir'}"
-                class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
-                ${getMinimizeIconSVG(!state.suscripcionesListOpen)}
-              </button>
             </div>
           </div>
-          ${state.suscripcionesListOpen ? `<div class="space-y-2.5">${suscripcionesHTML}</div>` : ''}
+
+          ${state.suscripcionesListOpen ? `
+            <div class="space-y-2.5">
+              ${suscripciones.length === 0 ? `
+                <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 text-center">
+                  <p class="text-xs sm:text-sm text-slate-500">No tienes suscripciones registradas.</p>
+                </div>
+              ` : suscripciones.map(sub => {
+                const bg = sub.color || '#6366f1';
+                const light = isLightColor(bg);
+                const badgeText = light ? 'text-slate-900' : 'text-white';
+                const inicial = (sub.nombre || 'S').trim().charAt(0).toUpperCase();
+                const isSubMin = state.collapsedSubscriptionIds.includes(sub.id);
+                const recLabel = sub.recurrencia === 'semanal' ? 'Semanal' : sub.recurrencia === 'anual' ? 'Anual' : 'Mensual';
+
+                return `
+                  <div class="rounded-2xl p-3.5 bg-slate-50/90 border border-slate-200/80 space-y-2 ${sub.cancelada ? 'opacity-65' : ''}">
+                    <div class="flex items-center justify-between gap-3">
+                      <div class="flex items-center gap-3 min-w-0">
+                        <span class="w-10 h-10 rounded-2xl flex items-center justify-center font-extrabold text-base shadow-sm shrink-0 ${badgeText}" style="background-color:${escapeHTML(bg)};">
+                          ${escapeHTML(inicial)}
+                        </span>
+                        <div class="min-w-0">
+                          <div class="flex items-center gap-1.5 flex-wrap">
+                            <p class="text-sm font-bold text-slate-900 truncate ${sub.cancelada ? 'line-through text-slate-500' : ''}">${escapeHTML(sub.nombre)}</p>
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${sub.cancelada ? 'bg-rose-100 text-rose-700' : 'bg-indigo-100 text-indigo-800'}">
+                              ${sub.cancelada ? 'Cancelada' : recLabel}
+                            </span>
+                          </div>
+                          ${!isSubMin ? `
+                            <p class="text-xs text-slate-600 mt-0.5">
+                              Cobro: <strong>${formatShortDateES(sub.fechaCobro)}</strong>
+                              ${sub.nota ? ` · ${escapeHTML(sub.nota)}` : ''}
+                            </p>
+                          ` : ''}
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        ${sub.monto ? `<span class="text-sm font-extrabold text-slate-900 mr-1">${formatMoney(sub.monto)}</span>` : ''}
+                        <button type="button" onclick="openSuscripcionModal('${sub.id}')" aria-label="Editar suscripción" title="Editar" class="p-1.5 rounded-xl text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition">
+                          ${getEditIconSVG()}
+                        </button>
+                        <button type="button" onclick="toggleSubscriptionItemMinimize('${sub.id}')" aria-label="Minimizar suscripción" title="Minimizar" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-200/70 transition">
+                          ${getMinimizeIconSVG()}
+                        </button>
+                        <button type="button" onclick="deleteSuscripcion('${sub.id}')" aria-label="Eliminar suscripción" class="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+                          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : ''}
         </section>
       `;
     }
@@ -3263,19 +3103,17 @@
 
     function toggleRecibosListSection() {
       state.recibosListOpen = !state.recibosListOpen;
-      saveState();
       render();
     }
 
     function toggleSuscripcionesListSection() {
       state.suscripcionesListOpen = !state.suscripcionesListOpen;
-      saveState();
       render();
     }
 
-    function toggleSingleReceiptMinimize(id) {
+    function toggleReceiptItemMinimize(id) {
       if (state.collapsedReceiptIds.includes(id)) {
-        state.collapsedReceiptIds = state.collapsedReceiptIds.filter(x => x !== id);
+        state.collapsedReceiptIds = state.collapsedReceiptIds.filter(item => item !== id);
       } else {
         state.collapsedReceiptIds.push(id);
       }
@@ -3283,9 +3121,9 @@
       render();
     }
 
-    function toggleSingleSubscriptionMinimize(id) {
+    function toggleSubscriptionItemMinimize(id) {
       if (state.collapsedSubscriptionIds.includes(id)) {
-        state.collapsedSubscriptionIds = state.collapsedSubscriptionIds.filter(x => x !== id);
+        state.collapsedSubscriptionIds = state.collapsedSubscriptionIds.filter(item => item !== id);
       } else {
         state.collapsedSubscriptionIds.push(id);
       }
@@ -3313,20 +3151,25 @@
       e.preventDefault();
       const nombre = document.getElementById('recibo-nombre').value.trim();
       const montoVal = document.getElementById('recibo-monto').value;
-      const fechaLlegada = document.getElementById('recibo-llegada').value;
+      const rawArrival = document.getElementById('recibo-llegada').value;
       const diasParaPagar = parseInt(document.getElementById('recibo-dias').value, 10) || 15;
       const domiciliado = document.getElementById('recibo-domiciliado')?.value === 'true';
       const tarjetaDomiciliada = domiciliado ? (document.getElementById('recibo-tarjeta-dom')?.value || '') : '';
       const nota = document.getElementById('recibo-nota').value.trim();
 
-      if (!nombre || !fechaLlegada) return;
+      if (!nombre || !rawArrival) return;
 
-      const montoNum = montoVal ? parseFloat(montoVal) : null;
+      let fechaLlegada = rawArrival;
+      if (domiciliado) {
+        const parsed = parseISODateLocal(rawArrival) || getTodayDate();
+        const nextMonth = new Date(parsed.getFullYear(), parsed.getMonth() + 1, parsed.getDate());
+        fechaLlegada = toISODateLocal(nextMonth);
+      }
 
       state.data.recibos.unshift({
         id: generateId('rec'),
         nombre,
-        monto: montoNum,
+        monto: montoVal ? parseFloat(montoVal) : null,
         fechaLlegada,
         diasParaPagar: Math.max(1, diasParaPagar),
         pagado: false,
@@ -3335,31 +3178,14 @@
         nota
       });
 
-      // Si está domiciliado, se programa automáticamente en el siguiente mes sin añadir 30 días manuales
-      if (domiciliado) {
-        const base = parseISODateLocal(fechaLlegada) || getTodayDate();
-        const nextMonthDate = new Date(base.getFullYear(), base.getMonth() + 1, base.getDate());
-        state.data.recibos.unshift({
-          id: generateId('rec'),
-          nombre,
-          monto: montoNum,
-          fechaLlegada: toISODateLocal(nextMonthDate),
-          diasParaPagar: Math.max(1, diasParaPagar),
-          pagado: false,
-          domiciliado: true,
-          tarjetaDomiciliada,
-          nota: nota ? `${nota} · Siguiente mes` : 'Programado siguiente mes'
-        });
-      }
-
       state.recibosFormOpen = false;
       saveState();
       render();
-      showToast(domiciliado ? 'Recibo guardado y programado en automático para el siguiente mes' : 'Recibo guardado', 'success');
+      showToast(domiciliado ? `Recibo domiciliado programado para ${formatShortDateES(fechaLlegada)}` : 'Recibo guardado', 'success');
     }
 
-    function openEditReciboModal(id) {
-      const r = state.data.recibos.find(item => item.id === id);
+    function openEditReciboModal(reciboId) {
+      const r = state.data.recibos.find(item => item.id === reciboId);
       if (!r) return;
       const cardOptions = getCardOptionsForDomiciliacion();
 
@@ -3373,113 +3199,70 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">Nombre</label>
-              <input
-                id="edit-recibo-nombre"
-                type="text"
-                required
-                value="${escapeHTML(r.nombre)}"
-                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900"
-              />
+              <input id="edit-rec-nombre" type="text" required value="${escapeHTML(r.nombre)}" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900" />
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">Monto ($)</label>
-              <input
-                id="edit-recibo-monto"
-                type="number"
-                step="0.01"
-                min="0"
-                value="${r.monto ?? ''}"
-                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900"
-              />
+              <input id="edit-rec-monto" type="number" step="0.01" min="0" value="${r.monto ?? ''}" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900" />
             </div>
           </div>
 
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">Fecha de llegada</label>
-              <input
-                id="edit-recibo-llegada"
-                type="date"
-                required
-                value="${escapeHTML(r.fechaLlegada || '')}"
-                class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900"
-              />
+              <input id="edit-rec-llegada" type="date" required value="${escapeHTML(r.fechaLlegada)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900" />
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">Días para pagar</label>
-              <input
-                id="edit-recibo-dias"
-                type="number"
-                min="1"
-                max="90"
-                required
-                value="${r.diasParaPagar || 15}"
-                class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900"
-              />
+              <input id="edit-rec-dias" type="number" min="1" max="90" required value="${r.diasParaPagar || 15}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900" />
             </div>
           </div>
 
-          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
             <label class="flex items-center gap-2 text-xs font-bold text-slate-800">
-              <input
-                id="edit-recibo-domiciliado"
-                type="checkbox"
-                ${r.domiciliado ? 'checked' : ''}
-                onchange="document.getElementById('edit-recibo-dom-wrap').classList.toggle('hidden', !this.checked)"
-                class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-              />
-              <span>Domiciliado</span>
+              <input id="edit-rec-dom" type="checkbox" ${r.domiciliado ? 'checked' : ''} onchange="document.getElementById('edit-rec-dom-wrap').classList.toggle('hidden', !this.checked)" class="rounded border-slate-300 text-indigo-600" />
+              <span>Recibo domiciliado (desmarca para quitar lo domiciliado)</span>
             </label>
-            <div id="edit-recibo-dom-wrap" class="${r.domiciliado ? '' : 'hidden'}">
+            <div id="edit-rec-dom-wrap" class="${r.domiciliado ? '' : 'hidden'}">
               <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tarjeta domiciliada</label>
-              <select
-                id="edit-recibo-tarjeta-dom"
-                class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-semibold text-slate-800">
-                ${cardOptions.length > 0
-                  ? cardOptions.map(opt => `<option value="${escapeHTML(opt)}" ${r.tarjetaDomiciliada === opt ? 'selected' : ''}>${escapeHTML(opt)}</option>`).join('')
-                  : `<option value="">Sin tarjetas registradas</option>`
-                }
+              <select id="edit-rec-tarjeta" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-semibold text-slate-800">
+                ${cardOptions.map(opt => `<option value="${escapeHTML(opt)}" ${r.tarjetaDomiciliada === opt ? 'selected' : ''}>${escapeHTML(opt)}</option>`).join('')}
               </select>
             </div>
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Nota (opcional)</label>
-            <input
-              id="edit-recibo-nota"
-              type="text"
-              value="${escapeHTML(r.nota || '')}"
-              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900"
-            />
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nota</label>
+            <input id="edit-rec-nota" type="text" value="${escapeHTML(r.nota || '')}" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900" />
           </div>
 
           <div class="pt-2 flex gap-2">
             <button type="button" onclick="closeModal()" class="flex-1 py-3 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold">Cancelar</button>
-            <button type="submit" class="flex-1 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold">Guardar cambios</button>
+            <button type="submit" class="flex-1 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold">Guardar</button>
           </div>
         </form>
       `);
     }
 
-    function saveEditReciboForm(e, id) {
+    function saveEditReciboForm(e, reciboId) {
       e.preventDefault();
-      const r = state.data.recibos.find(item => item.id === id);
+      const r = state.data.recibos.find(item => item.id === reciboId);
       if (!r) return;
 
-      const nombre = document.getElementById('edit-recibo-nombre').value.trim();
+      const nombre = document.getElementById('edit-rec-nombre').value.trim();
       if (!nombre) return;
 
-      const montoVal = document.getElementById('edit-recibo-monto').value;
-      const fechaLlegada = document.getElementById('edit-recibo-llegada').value;
-      const diasParaPagar = Math.max(1, parseInt(document.getElementById('edit-recibo-dias').value, 10) || 15);
-      const domiciliado = Boolean(document.getElementById('edit-recibo-domiciliado')?.checked);
-      const tarjetaDomiciliada = domiciliado ? (document.getElementById('edit-recibo-tarjeta-dom')?.value || '') : '';
-      const nota = document.getElementById('edit-recibo-nota').value.trim();
+      const montoVal = document.getElementById('edit-rec-monto').value;
+      const fechaLlegada = document.getElementById('edit-rec-llegada').value;
+      const diasParaPagar = parseInt(document.getElementById('edit-rec-dias').value, 10) || 15;
+      const domiciliado = Boolean(document.getElementById('edit-rec-dom')?.checked);
+      const tarjetaDomiciliada = domiciliado ? (document.getElementById('edit-rec-tarjeta')?.value || '') : '';
+      const nota = document.getElementById('edit-rec-nota').value.trim();
 
       r.nombre = nombre;
-      r.monto = montoVal !== '' ? parseFloat(montoVal) : null;
-      r.fechaLlegada = fechaLlegada || r.fechaLlegada;
-      r.diasParaPagar = diasParaPagar;
+      r.monto = montoVal ? parseFloat(montoVal) : null;
+      r.fechaLlegada = fechaLlegada;
+      r.diasParaPagar = Math.max(1, diasParaPagar);
       r.domiciliado = domiciliado;
       r.tarjetaDomiciliada = tarjetaDomiciliada;
       r.nota = nota;
@@ -3510,11 +3293,10 @@
       const existing = subId ? state.data.suscripciones.find(s => s.id === subId) : null;
       const defaultDate = existing?.fechaCobro || toISODateLocal(getTodayDate());
       const initialColor = existing?.color || SUB_COLOR_PRESETS[0].hex;
-      const recVal = existing?.recurrencia || 'mensual';
 
       openModal(`
         <div class="p-5 border-b border-slate-100 flex items-center justify-between">
-          <h3 class="text-base font-bold text-slate-900">${existing ? 'Editar suscripción' : 'Nueva suscripción activa'}</h3>
+          <h3 class="text-base font-bold text-slate-900">${existing ? 'Editar suscripción' : 'Nueva suscripción'}</h3>
           <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">✕</button>
         </div>
 
@@ -3559,23 +3341,16 @@
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">Recurrencia</label>
-              <select
-                id="modal-sub-recurrencia"
-                class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-semibold text-slate-800">
-                <option value="mensual" ${recVal === 'mensual' ? 'selected' : ''}>Mensual (automático)</option>
-                <option value="semanal" ${recVal === 'semanal' ? 'selected' : ''}>Semanal (automático)</option>
-                <option value="anual" ${recVal === 'anual' ? 'selected' : ''}>Anual (automático)</option>
+              <select id="modal-sub-recurrencia" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-semibold text-slate-800">
+                <option value="mensual" ${(existing?.recurrencia || 'mensual') === 'mensual' ? 'selected' : ''}>Mensual</option>
+                <option value="semanal" ${existing?.recurrencia === 'semanal' ? 'selected' : ''}>Semanal</option>
+                <option value="anual" ${existing?.recurrencia === 'anual' ? 'selected' : ''}>Anual</option>
               </select>
             </div>
             <div class="flex items-end pb-1">
               <label class="flex items-center gap-2 text-xs font-bold text-slate-800">
-                <input
-                  id="modal-sub-cancelada"
-                  type="checkbox"
-                  ${existing?.cancelada ? 'checked' : ''}
-                  class="rounded border-slate-300 text-rose-600 focus:ring-rose-500"
-                />
-                <span>Ya está cancelada</span>
+                <input id="modal-sub-cancelada" type="checkbox" ${existing?.cancelada ? 'checked' : ''} class="rounded border-slate-300 text-rose-600" />
+                <span>Marcar como cancelada</span>
               </label>
             </div>
           </div>
@@ -3620,10 +3395,6 @@
       `);
     }
 
-    function openEditSuscripcionModal(id) {
-      openSuscripcionModal(id);
-    }
-
     function selectSubColor(hex) {
       const el = document.getElementById('modal-sub-color');
       if (el) el.value = hex;
@@ -3644,7 +3415,7 @@
       const payload = {
         nombre,
         fechaCobro,
-        monto: montoVal !== '' ? parseFloat(montoVal) : null,
+        monto: montoVal ? parseFloat(montoVal) : null,
         recurrencia,
         cancelada,
         color,
@@ -3668,15 +3439,6 @@
       render();
     }
 
-    function toggleSuscripcionCancelada(id) {
-      const sub = state.data.suscripciones.find(s => s.id === id);
-      if (!sub) return;
-      sub.cancelada = !sub.cancelada;
-      saveState();
-      render();
-      showToast(sub.cancelada ? `"${sub.nombre}" marcada como cancelada` : `"${sub.nombre}" reactivada`, 'info');
-    }
-
     function deleteSuscripcion(id) {
       state.data.suscripciones = state.data.suscripciones.filter(s => s.id !== id);
       saveState();
@@ -3697,7 +3459,6 @@
       state.data.debito = debito;
       const deudas = state.data.deudasMeses;
 
-      // Compras cargadas al mes seleccionado + mensualidades del mes + recibos + suscripciones activas
       const monthCompras = state.data.comprasMensuales.filter(c => c.mes === state.selectedMonth);
       const purchasesSum = monthCompras.reduce((acc, c) => acc + (Number(c.monto) || 0), 0);
       const installmentsCurrentMonth = state.selectedMonth === getCurrentYearMonth()
@@ -3705,20 +3466,26 @@
         : 0;
       const receiptsMonthList = state.data.recibos.filter(r => doesReceiptApplyToMonth(r, state.selectedMonth));
       const receiptsMonthSum = receiptsMonthList.reduce((acc, r) => acc + (Number(r.monto) || 0), 0);
-      const activeSubsList = state.data.suscripciones.filter(sub => !sub.cancelada && doesSubscriptionApplyToMonth(sub, state.selectedMonth));
-      const subsMonthSum = activeSubsList.reduce((acc, sub) => acc + (Number(sub.monto) || 0), 0);
+      const activeSubsList = state.data.suscripciones.filter(s => !s.cancelada && doesSubscriptionApplyToMonth(s, state.selectedMonth));
+      const subsMonthSum = activeSubsList.reduce((acc, s) => acc + (Number(s.monto) || 0), 0);
       const monthTotal = purchasesSum + installmentsCurrentMonth + receiptsMonthSum + subsMonthSum;
 
       const spendComp = getMonthlySpendingSummary(state.selectedMonth, today);
-      const isHigherThanPrevMonth = spendComp.total > spendComp.prevTotal;
-      const monthCompColorClass = isHigherThanPrevMonth ? 'text-rose-600' : 'text-emerald-700';
+      const activeMSIList = deudas.filter(d => {
+        const tot = Math.max(1, parseInt(d.mesesTotales, 10) || 1);
+        const pag = Math.min(tot, Math.max(0, parseInt(d.mesesPagados, 10) || 0));
+        return !(d.pagada || pag >= tot) && (d.sumarMesActual !== false);
+      });
 
-      const maxWeekVal = Math.max(1, spendComp.lastWeekTotal, spendComp.currentWeekTotal);
-      const lastWeekPct = Math.min(100, Math.round((spendComp.lastWeekTotal / maxWeekVal) * 100));
-      const currentWeekPct = Math.min(100, Math.round((spendComp.currentWeekTotal / maxWeekVal) * 100));
-      const weekHigher = spendComp.currentWeekTotal > spendComp.lastWeekTotal;
+      const dayOfWeekMon0 = (today.getDay() + 6) % 7;
+      const weekStart = new Date(today.getFullYear(), today.getMonth(), today.getDate() - dayOfWeekMon0);
+      const weekEnd = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 6, 23, 59, 59, 999);
+      const weekCompras = state.data.comprasMensuales.filter(c => {
+        const d = parseISODateLocal(c.fecha || `${c.mes || state.selectedMonth}-05`);
+        return d && d >= weekStart && d <= weekEnd;
+      });
+      const weekComprasSum = weekCompras.reduce((acc, c) => acc + (Number(c.monto) || 0), 0);
 
-      // Agrupar compras del mes por tarjeta
       const byCardMap = {};
       monthCompras.forEach(c => {
         const key = c.tarjetaNombre || 'General';
@@ -3731,73 +3498,64 @@
         </svg>
       `;
 
-      const activeMSIList = deudas.filter(d => {
-        const tot = Math.max(1, parseInt(d.mesesTotales, 10) || 1);
-        const pag = Math.min(tot, Math.max(0, parseInt(d.mesesPagados, 10) || 0));
-        return !(d.pagada || pag >= tot) && (d.sumarMesActual !== false);
-      });
+      const isHigherThanPrevMonth = spendComp.diffPrevMonth > 0;
+      const monthCompColor = isHigherThanPrevMonth ? 'text-rose-600' : 'text-emerald-700';
+      const maxWeekSpend = Math.max(1, spendComp.currentWeekTotal, spendComp.lastWeekTotal);
+      const lastWeekPct = Math.min(100, Math.round((spendComp.lastWeekTotal / maxWeekSpend) * 100));
+      const currWeekPct = Math.min(100, Math.round((spendComp.currentWeekTotal / maxWeekSpend) * 100));
 
       return `
-        <!-- Egresos del mes desplegable con monto total siempre a la derecha y comparativa mes/semana (lun-dom) -->
-        <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70">
+        <!-- Egresos del mes minimizable conservando el monto total a la derecha -->
+        <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70 space-y-3">
           <div class="flex items-center justify-between gap-2">
-            <button type="button" onclick="toggleTarjetasSection('egresosMes')" class="flex items-center justify-between gap-2 text-left flex-1 min-w-0">
+            <button type="button" onclick="toggleTarjetasSection('egresosMes')" class="flex items-center gap-2 text-left flex-1 min-w-0">
               <div class="min-w-0">
-                <div class="flex items-center gap-1.5">
-                  <h2 class="text-sm sm:text-base font-bold text-slate-900 truncate">Egresos del mes (${escapeHTML(formatYearMonthES(state.selectedMonth))})</h2>
-                  ${secChevron(state.tarjetasOpen.egresosMes)}
-                </div>
-                ${state.tarjetasOpen.egresosMes ? `<p class="text-xs text-slate-500">Comparativa mes pasado y semana (lun a dom)</p>` : ''}
+                <h2 class="text-sm sm:text-base font-bold text-slate-900 truncate">Egresos del mes (${escapeHTML(formatYearMonthES(state.selectedMonth))})</h2>
+                ${state.tarjetasOpen.egresosMes ? `<p class="text-xs text-slate-500">Comparativa vs mes pasado y semana (Lun–Dom)</p>` : ''}
               </div>
-              <span class="text-lg sm:text-xl font-extrabold text-slate-900 shrink-0">${formatMoney(spendComp.total)}</span>
+              ${secChevron(state.tarjetasOpen.egresosMes)}
             </button>
+            <span class="text-lg sm:text-xl font-extrabold text-slate-900 shrink-0">${formatMoney(spendComp.total)}</span>
           </div>
 
           ${state.tarjetasOpen.egresosMes ? `
-            <div class="mt-3 space-y-3">
-              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/70 flex items-center justify-between gap-2 text-xs">
-                <span class="text-slate-700 font-semibold">vs Mes pasado (${formatMoney(spendComp.prevTotal)})</span>
-                <strong class="text-sm font-extrabold ${monthCompColorClass}">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
+                <span class="text-slate-600 font-medium">vs Mes pasado (${formatMoney(spendComp.prevTotal)})</span>
+                <strong class="${monthCompColor}">
                   ${spendComp.diffPrevMonth > 0 ? '+' : ''}${formatMoney(spendComp.diffPrevMonth)}
                 </strong>
               </div>
+              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
+                <span class="text-slate-600 font-medium">Sem. actual vs anterior</span>
+                <strong class="${spendComp.diffLastWeek > 0 ? 'text-rose-600' : 'text-emerald-700'}">
+                  ${spendComp.diffLastWeek > 0 ? '+' : ''}${formatMoney(spendComp.diffLastWeek)}
+                </strong>
+              </div>
+            </div>
 
-              <!-- Comparativa visual amigable por semana (Lunes a Domingo) -->
-              <div class="p-3.5 rounded-2xl bg-slate-50/90 border border-slate-200/80 space-y-2.5">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-xs font-bold text-slate-800">Semana (Lun–Dom): Pasada vs Actual</span>
-                  <span class="text-xs font-extrabold px-2 py-0.5 rounded-full ${weekHigher ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-800'}">
-                    ${spendComp.diffLastWeek > 0 ? '+' : ''}${formatMoney(spendComp.diffLastWeek)}
-                  </span>
-                </div>
+            <!-- Comparativa visual amigable de semana (cierra lunes a domingo) -->
+            <div class="p-3 rounded-2xl bg-slate-50/90 border border-slate-200/80 space-y-2.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-slate-800">Semana pasada (Lun–Dom)</span>
+                <strong class="text-slate-800">${formatMoney(spendComp.lastWeekTotal)}</strong>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
+                <div class="h-full bg-slate-500 rounded-full transition-all" style="width:${lastWeekPct}%"></div>
+              </div>
 
-                <div class="space-y-2 text-xs">
-                  <div>
-                    <div class="flex items-center justify-between mb-1">
-                      <span class="text-slate-600 font-medium">${escapeHTML(spendComp.semanas[0]?.label || 'Semana pasada')}</span>
-                      <strong class="text-slate-800">${formatMoney(spendComp.lastWeekTotal)}</strong>
-                    </div>
-                    <div class="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
-                      <div class="h-full bg-slate-500 rounded-full transition-all" style="width:${lastWeekPct}%"></div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <div class="flex items-center justify-between mb-1">
-                      <span class="text-slate-700 font-semibold">${escapeHTML(spendComp.semanas[1]?.label || 'Semana actual')}</span>
-                      <strong class="${weekHigher ? 'text-rose-700' : 'text-emerald-700'}">${formatMoney(spendComp.currentWeekTotal)}</strong>
-                    </div>
-                    <div class="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
-                      <div class="h-full ${weekHigher ? 'bg-rose-500' : 'bg-emerald-500'} rounded-full transition-all" style="width:${currentWeekPct}%"></div>
-                    </div>
-                  </div>
-                </div>
+              <div class="flex items-center justify-between text-xs pt-1">
+                <span class="font-bold text-slate-800">Semana actual (Lun–Dom)</span>
+                <strong class="${spendComp.currentWeekTotal > spendComp.lastWeekTotal ? 'text-rose-600' : 'text-emerald-700'}">${formatMoney(spendComp.currentWeekTotal)}</strong>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
+                <div class="h-full ${spendComp.currentWeekTotal > spendComp.lastWeekTotal ? 'bg-rose-500' : 'bg-emerald-500'} rounded-full transition-all" style="width:${currWeekPct}%"></div>
               </div>
             </div>
           ` : ''}
         </section>
 
-        <!-- Menú Desplegable A: Tarjetas de Crédito (doble confirmación al eliminar + info inferior minimizable) -->
+        <!-- Menú Desplegable A: Tarjetas de Crédito -->
         <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70">
           <div class="flex items-center justify-between gap-2">
             <button type="button" onclick="toggleTarjetasSection('credito')" class="flex items-center gap-2 text-left flex-1 min-w-0">
@@ -3881,7 +3639,6 @@
                           </div>
                         ` : ''}
 
-                        <!-- Saldo actual y crédito disponible -->
                         <div class="mt-3 pt-2.5 border-t border-black/10 grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs ${textCls}">
                           <div>
                             <span class="block text-[10px] ${subCls}">Saldo deudor</span>
@@ -3899,7 +3656,6 @@
                           ` : ''}
                         </div>
 
-                        <!-- Información inferior minimizable por tarjeta -->
                         <div class="mt-2 pt-2 border-t border-black/10">
                           <button
                             type="button"
@@ -3924,7 +3680,7 @@
           ` : ''}
         </section>
 
-        <!-- Menú Desplegable B: Débito y Efectivo (saldo minimizado en verde + formulario desplegable al pulsar + Registrar) -->
+        <!-- Menú Desplegable B: Débito y Efectivo -->
         <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70">
           <div class="flex items-center justify-between gap-2">
             <button type="button" onclick="toggleTarjetasSection('debito')" class="flex items-center gap-2 text-left flex-1 min-w-0">
@@ -3954,7 +3710,6 @@
                 </div>
               </div>
 
-              <!-- Tarjetas de débito y efectivo registradas -->
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 ${debito.cuentas.map(acc => {
                   const accColor = acc.tipo === 'efectivo' ? (acc.color || '#0284c7') : (acc.color || '#2563eb');
@@ -3981,7 +3736,6 @@
                 }).join('')}
               </div>
 
-              <!-- Botón Registrar minimizado: despliega la info para agregar cargo o abono -->
               ${!state.debitoMovFormOpen ? `
                 <button
                   type="button"
@@ -4045,9 +3799,21 @@
                             ${m.cuentaNombre ? `${escapeHTML(m.cuentaNombre)} · ` : ''}${m.fecha ? formatShortDateES(m.fecha) : ''} · Saldo restante: <strong class="text-blue-700">${formatMoney(m.saldoRestante ?? debito.saldo)}</strong>
                           </p>
                         </div>
-                        <span class="text-xs sm:text-sm font-extrabold shrink-0 ${isAbono ? 'text-blue-600' : 'text-rose-600'}">
-                          ${isAbono ? '+' : '-'}${formatMoney(m.monto)}
-                        </span>
+                        <div class="flex items-center gap-2 shrink-0">
+                          <span class="text-xs sm:text-sm font-extrabold ${isAbono ? 'text-blue-600' : 'text-rose-600'}">
+                            ${isAbono ? '+' : '-'}${formatMoney(m.monto)}
+                          </span>
+                          <button
+                            type="button"
+                            onclick="deleteDebitoMovimiento('${m.id}')"
+                            aria-label="Eliminar movimiento"
+                            title="Eliminar movimiento"
+                            class="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                            </svg>
+                          </button>
+                        </div>
                       </div>
                     `;
                   }).join('')}
@@ -4057,7 +3823,7 @@
           ` : ''}
         </section>
 
-        <!-- Menú Desplegable C: Compras y saldo del mes (minimizado en rojo + desglose interactivo + suscripciones activas + corte automático) -->
+        <!-- Menú Desplegable C: Compras y saldo del mes -->
         <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70">
           <div class="flex items-center justify-between gap-2">
             <button type="button" onclick="toggleTarjetasSection('saldoMes')" class="flex items-center gap-2 text-left flex-1 min-w-0">
@@ -4094,7 +3860,6 @@
                 </span>
               </div>
 
-              <!-- 4 apartados clicables que desglosan más información: compras del mes, compras a msi, recibos mes, suscripciones activas -->
               <div class="grid grid-cols-2 gap-2 text-xs">
                 <button type="button" onclick="toggleMonthBreakdown('compras')" class="p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/70 text-left transition">
                   <span class="text-[10px] text-slate-500 block">Compras del mes ▾</span>
@@ -4112,6 +3877,16 @@
                   <span class="text-[10px] text-emerald-800 block">Suscripciones activas ▾</span>
                   <strong class="font-bold text-emerald-950">${formatMoney(subsMonthSum)}</strong>
                 </button>
+              </div>
+
+              <div class="rounded-2xl bg-slate-50 border border-slate-200/80 p-3 flex items-center justify-between gap-2 text-xs">
+                <div>
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">Compras de la semana (Lun–Dom)</span>
+                  <span class="text-base font-extrabold text-slate-900">${formatMoney(weekComprasSum)}</span>
+                </div>
+                <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-white text-slate-700 border border-slate-200">
+                  ${weekCompras.length} ${weekCompras.length === 1 ? 'compra' : 'compras'}
+                </span>
               </div>
 
               ${state.expandedMonthBreakdown === 'compras' ? `
@@ -4253,7 +4028,7 @@
           ` : ''}
         </section>
 
-        <!-- Menú Desplegable D: Deudas a Meses (editar con icono + modal completo de edición) -->
+        <!-- Menú Desplegable D: Deudas a Meses -->
         <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70">
           <div class="flex items-center justify-between gap-2">
             <button type="button" onclick="toggleTarjetasSection('deudasMeses')" class="flex items-center gap-2 text-left flex-1 min-w-0">
@@ -4794,6 +4569,32 @@
       showToast(`Movimiento registrado · Saldo disponible: ${formatMoney(nextTotalSaldo)}`, 'success');
     }
 
+    function deleteDebitoMovimiento(movId) {
+      const deb = normalizeDebitoAndCash(state.data.debito);
+      const targetMov = (deb.movimientos || []).find(m => m.id === movId);
+      if (!targetMov) return;
+
+      const monto = Number(targetMov.monto) || 0;
+      const isAbono = targetMov.tipo === 'abono';
+      const targetAcc = deb.cuentas.find(a => a.nombre === targetMov.cuentaNombre) || deb.cuentas[0];
+
+      if (targetAcc && monto > 0) {
+        const curAcc = Number(targetAcc.saldo) || 0;
+        targetAcc.saldo = isAbono
+          ? Math.max(0, Number((curAcc - monto).toFixed(2)))
+          : Number((curAcc + monto).toFixed(2));
+      }
+
+      deb.movimientos = (deb.movimientos || []).filter(m => m.id !== movId);
+      const nextTotalSaldo = Number(deb.cuentas.reduce((sum, a) => sum + (Number(a.saldo) || 0), 0).toFixed(2));
+      deb.saldo = nextTotalSaldo;
+      state.data.debito = deb;
+
+      saveState();
+      render();
+      showToast('Movimiento eliminado y saldo actualizado', 'info');
+    }
+
     function changeSelectedMonth(ym) {
       if (!ym) return;
       state.selectedMonth = ym;
@@ -5250,11 +5051,31 @@
       }
     }
 
-    // --------------------------------------------------------------------------
-    // PERSISTENCIA, EVALUACIÓN DE RECIBOS, RENDERIZADO Y UTILIDADES
-    // --------------------------------------------------------------------------
+    function setSaveIndicatorState(status = 'saved') {
+      const badge = document.getElementById('save-badge');
+      const dot = document.getElementById('save-badge-dot');
+      if (!badge || !dot) return;
+
+      badge.className = 'inline-flex items-center justify-center p-2 rounded-full border transition-colors';
+      dot.className = 'h-2.5 w-2.5 rounded-full transition-colors';
+
+      if (status === 'saving') {
+        badge.classList.add('bg-amber-50', 'border-amber-200/80');
+        badge.title = 'Guardando...';
+        dot.classList.add('bg-amber-500');
+      } else if (status === 'error') {
+        badge.classList.add('bg-rose-50', 'border-rose-200/80');
+        badge.title = 'Error al guardar';
+        dot.classList.add('bg-rose-500');
+      } else {
+        badge.classList.add('bg-emerald-50', 'border-emerald-200/80');
+        badge.title = 'Guardado';
+        dot.classList.add('bg-emerald-500');
+      }
+    }
 
     function saveState() {
+      setSaveIndicatorState('saving');
       try {
         state.lastSavedAt = new Date().toISOString();
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
@@ -5274,8 +5095,10 @@
           collapsedSubscriptionIds: state.collapsedSubscriptionIds,
           lastSavedAt: state.lastSavedAt
         }));
+        setSaveIndicatorState('saved');
       } catch (err) {
         console.error('Error guardando en localStorage:', err);
+        setSaveIndicatorState('error');
       }
     }
 
