@@ -236,6 +236,7 @@
       showMonthMovements: false, // ocultar movimientos del mes hasta pulsar el botón
       lastSavedAt: null,
       showAddTareaForm: false,
+      showAddEventoForm: false,
       showAddMandadoForm: false,
       showAddInventarioForm: false,
       showAddReciboForm: false,
@@ -261,7 +262,9 @@
         credito: true,
         debito: true,
         saldoMes: true,
-        deudasMeses: true
+        deudasMeses: true,
+        egresosMes: true,
+        hormiga: true
       },
       data: {
         tareas: [],
@@ -483,9 +486,13 @@
             eventos: Array.isArray(parsed.eventos) ? parsed.eventos.filter(Boolean) : [],
             mandado: Array.isArray(parsed.mandado) ? parsed.mandado.filter(Boolean).map(m => ({
               ...m,
-              lugar: m.lugar || 'Walmart'
+              lugar: m.lugar || 'Walmart',
+              opcionesCompra: Array.isArray(m.opcionesCompra) ? m.opcionesCompra : []
             })) : [],
-            inventario: Array.isArray(parsed.inventario) ? parsed.inventario.filter(Boolean) : [],
+            inventario: Array.isArray(parsed.inventario) ? parsed.inventario.filter(Boolean).map(inv => ({
+              ...inv,
+              estado: inv.estado === 'Por terminarse' ? 'Queda poco' : (inv.estado || 'Suficiente')
+            })) : [],
             recibos: Array.isArray(parsed.recibos) ? parsed.recibos.filter(Boolean).map(r => ({
               ...r,
               domiciliado: Boolean(r.domiciliado),
@@ -617,7 +624,7 @@
         inventario: [
           { id: generateId('inv'), nombre: 'Aceite de cocina', estado: 'Queda poco', ubicacion: 'Cocina', nota: 'Despensa' },
           { id: generateId('inv'), nombre: 'Arroz blanco', estado: 'Suficiente', ubicacion: 'Cocina', nota: '2 kg aprox.' },
-          { id: generateId('inv'), nombre: 'Detergente líquido', estado: 'Por terminarse', ubicacion: 'Lavandería', nota: 'Lavandería' },
+          { id: generateId('inv'), nombre: 'Detergente líquido', estado: 'Queda poco', ubicacion: 'Lavandería', nota: 'Lavandería' },
           { id: generateId('inv'), nombre: 'Café soluble', estado: 'Suficiente', ubicacion: 'Cocina', nota: 'Alacena' }
         ],
         recibos: [
@@ -1179,7 +1186,7 @@
           ` : ''}
         </section>
 
-        <!-- Bloque: Eventos especiales y algo por recordar del día -->
+        <!-- Bloque: Recordatorios (eventos especiales y algo por recordar del día) -->
         <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70">
           <div class="flex items-center justify-between gap-2">
             <button type="button" onclick="toggleInicioSection('eventos')" class="flex items-center gap-2.5 text-left flex-1 min-w-0">
@@ -1190,7 +1197,7 @@
               </span>
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5">
-                  <h2 class="text-sm sm:text-base font-bold text-slate-900 truncate">Eventos especiales y del día</h2>
+                  <h2 class="text-sm sm:text-base font-bold text-slate-900 truncate">Recordatorios</h2>
                   ${allEvents.length > 0 ? getAlertIconHTML() : ''}
                 </div>
                 ${!state.inicioOpen.eventos
@@ -1199,6 +1206,12 @@
                 }
               </div>
               ${getMinimizeIconHTML(state.inicioOpen.eventos)}
+            </button>
+            <button
+              type="button"
+              onclick="openEventoModal()"
+              class="px-2.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 active:scale-95 text-white text-xs font-bold transition shrink-0">
+              + Evento
             </button>
             ${getArrowNavButtonHTML('tareas')}
           </div>
@@ -1323,7 +1336,9 @@
                   <h2 class="text-sm sm:text-base font-bold text-slate-900 truncate">Tareas de la casa</h2>
                   ${pendingTasks.length > 0 ? getAlertIconHTML() : ''}
                 </div>
-                ${!state.inicioOpen.tareas ? `<p class="text-xs font-medium text-slate-600 truncate mt-0.5">${escapeHTML(tareasCollapsedSummary)}</p>` : `<p class="text-[11px] text-slate-500">Total pendientes: ${pendingTasks.length} · Urgentes: ${urgentTasks.length}</p>`}
+                <p class="text-xs font-medium text-slate-600 truncate mt-0.5">
+                  ${state.data.tareas.length} tareas · ${pendingTasks.length} pendientes · ${urgentTasks.length} urgentes
+                </p>
               </div>
               ${getMinimizeIconHTML(state.inicioOpen.tareas)}
             </button>
@@ -1331,30 +1346,17 @@
           </div>
 
           ${state.inicioOpen.tareas ? `
-            <div class="mt-3 space-y-2.5">
-              <div class="grid grid-cols-2 gap-2 text-xs">
-                <div class="rounded-2xl p-3 bg-slate-50 border border-slate-200/70">
-                  <span class="text-[11px] text-slate-500 block">Total tareas pendientes</span>
-                  <strong class="text-base font-extrabold text-slate-900">${pendingTasks.length}</strong>
-                </div>
-                <div class="rounded-2xl p-3 bg-rose-50/80 border border-rose-200/70">
-                  <span class="text-[11px] text-rose-700 block">Urgentes hoy y próximos días</span>
-                  <strong class="text-base font-extrabold text-rose-700">${urgentTasks.length}</strong>
-                </div>
+            <div class="mt-3 grid grid-cols-2 gap-2.5 text-xs">
+              <div class="rounded-2xl p-3 bg-slate-50 border border-slate-200/70">
+                <span class="text-[11px] text-slate-500 block">Total de tareas</span>
+                <strong class="text-base font-extrabold text-slate-900">${state.data.tareas.length}</strong>
+                <span class="text-[11px] text-slate-500 block mt-0.5">${pendingTasks.length} pendientes</span>
               </div>
-              ${urgentTasks.length > 0 ? `
-                <ul class="space-y-1.5">
-                  ${urgentTasks.slice(0, 4).map(t => `
-                    <li class="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-rose-50/50 border border-rose-200/60">
-                      <button type="button" onclick="toggleTarea('${t.id}')" class="flex items-center gap-2 text-left flex-1 min-w-0">
-                        <span class="w-4 h-4 rounded-full border-2 border-rose-500 shrink-0"></span>
-                        <span class="text-xs sm:text-sm font-semibold text-slate-900 truncate">${escapeHTML(t.titulo)}</span>
-                      </button>
-                      <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 shrink-0">Urgente</span>
-                    </li>
-                  `).join('')}
-                </ul>
-              ` : ''}
+              <div class="rounded-2xl p-3 bg-rose-50/80 border border-rose-200/70">
+                <span class="text-[11px] text-rose-700 font-semibold block">Urgentes (hoy y próx.)</span>
+                <strong class="text-base font-extrabold text-rose-700">${urgentTasks.length}</strong>
+                <span class="text-[11px] text-rose-600 block mt-0.5">Requieren atención</span>
+              </div>
             </div>
           ` : ''}
         </section>
@@ -1439,96 +1441,106 @@
 
       return `
         <section class="bg-white rounded-3xl p-4 shadow-soft border border-slate-200/70">
-          <div class="flex items-center gap-2 mb-3">
-            <span class="h-7 w-7 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-              ${getHomeMiniIconHTML()}
-            </span>
-            <h2 class="text-sm font-bold text-slate-900">Nueva tarea de casa</h2>
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="h-7 w-7 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                ${getHomeMiniIconHTML()}
+              </span>
+              <h2 class="text-sm font-bold text-slate-900">Nueva tarea de casa</h2>
+            </div>
+            <button
+              type="button"
+              onclick="toggleAddTareaForm()"
+              class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-bold shadow-sm transition shrink-0">
+              ${state.showAddTareaForm ? 'Cerrar' : '+ Agregar tarea'}
+            </button>
           </div>
 
-          <form onsubmit="addTarea(event)" class="space-y-2.5">
-            <input
-              id="tarea-titulo"
-              type="text"
-              required
-              placeholder="Ej. Trapear sala, lavar baños..."
-              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
-            />
-            <div class="grid grid-cols-2 gap-2">
+          ${state.showAddTareaForm ? `
+            <form onsubmit="addTarea(event)" class="space-y-2.5 mt-3">
               <input
-                id="tarea-espacio"
-                list="locaciones-hogar-list"
+                id="tarea-titulo"
                 type="text"
-                placeholder="Locación (ej. Cocina, Sala)"
+                required
+                placeholder="Ej. Trapear sala, lavar baños..."
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+              />
+              <div class="grid grid-cols-2 gap-2">
+                <input
+                  id="tarea-espacio"
+                  list="locaciones-hogar-list"
+                  type="text"
+                  placeholder="Locación (ej. Cocina, Sala)"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+                />
+                <datalist id="locaciones-hogar-list">
+                  ${allLocations.map(loc => `<option value="${escapeHTML(loc)}"></option>`).join('')}
+                </datalist>
+                <select
+                  id="tarea-prioridad"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white">
+                  <option value="media">Prioridad: Media</option>
+                  <option value="alta">Prioridad: Alta</option>
+                  <option value="baja">Prioridad: Baja</option>
+                </select>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label for="tarea-fecha-limite" class="block text-[11px] font-semibold text-slate-600 mb-1">Fecha meta (opcional)</label>
+                  <input
+                    id="tarea-fecha-limite"
+                    type="date"
+                    class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label for="tarea-progreso" class="block text-[11px] font-semibold text-slate-600 mb-1">Progreso inicial (%)</label>
+                  <input
+                    id="tarea-progreso"
+                    type="number"
+                    min="0"
+                    max="100"
+                    value="0"
+                    class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <span class="block text-[11px] font-semibold text-slate-600 mb-1">Repetibilidad</span>
+                <input id="tarea-repetibilidad" type="hidden" value="ninguna" />
+                <div id="tarea-repeat-buttons" class="grid grid-cols-4 gap-1.5">
+                  ${[
+                    { val: 'ninguna', txt: 'No repite' },
+                    { val: 'diaria', txt: 'Diaria' },
+                    { val: 'semanal', txt: 'Semanal' },
+                    { val: 'mensual', txt: 'Mensual' }
+                  ].map((opt, idx) => `
+                    <button
+                      type="button"
+                      data-repeat="${opt.val}"
+                      onclick="selectTareaRepeat('${opt.val}')"
+                      class="py-2 px-2 rounded-xl text-xs font-bold border transition ${idx === 0 ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-700 border-slate-200'}">
+                      ${opt.txt}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+
+              <input
+                id="tarea-nota"
+                type="text"
+                placeholder="Nota o recordatorio extra (opcional)"
                 class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
               />
-              <datalist id="locaciones-hogar-list">
-                ${allLocations.map(loc => `<option value="${escapeHTML(loc)}"></option>`).join('')}
-              </datalist>
-              <select
-                id="tarea-prioridad"
-                class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white">
-                <option value="media">Prioridad: Media</option>
-                <option value="alta">Prioridad: Alta</option>
-                <option value="baja">Prioridad: Baja</option>
-              </select>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label for="tarea-fecha-limite" class="block text-[11px] font-semibold text-slate-600 mb-1">Fecha meta (opcional)</label>
-                <input
-                  id="tarea-fecha-limite"
-                  type="date"
-                  class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
-                />
-              </div>
-              <div>
-                <label for="tarea-progreso" class="block text-[11px] font-semibold text-slate-600 mb-1">Progreso inicial (%)</label>
-                <input
-                  id="tarea-progreso"
-                  type="number"
-                  min="0"
-                  max="100"
-                  value="0"
-                  class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
-                />
-              </div>
-            </div>
-
-            <div>
-              <span class="block text-[11px] font-semibold text-slate-600 mb-1">Repetibilidad</span>
-              <input id="tarea-repetibilidad" type="hidden" value="ninguna" />
-              <div id="tarea-repeat-buttons" class="grid grid-cols-4 gap-1.5">
-                ${[
-                  { val: 'ninguna', txt: 'No repite' },
-                  { val: 'diaria', txt: 'Diaria' },
-                  { val: 'semanal', txt: 'Semanal' },
-                  { val: 'mensual', txt: 'Mensual' }
-                ].map((opt, idx) => `
-                  <button
-                    type="button"
-                    data-repeat="${opt.val}"
-                    onclick="selectTareaRepeat('${opt.val}')"
-                    class="py-2 px-2 rounded-xl text-xs font-bold border transition ${idx === 0 ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-700 border-slate-200'}">
-                    ${opt.txt}
-                  </button>
-                `).join('')}
-              </div>
-            </div>
-
-            <input
-              id="tarea-nota"
-              type="text"
-              placeholder="Nota o recordatorio extra (opcional)"
-              class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
-            />
-            <button
-              type="submit"
-              class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-bold shadow-sm transition">
-              + Agregar tarea
-            </button>
-          </form>
+              <button
+                type="submit"
+                class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-bold shadow-sm transition">
+                + Guardar tarea
+              </button>
+            </form>
+          ` : ''}
         </section>
 
         <section class="space-y-2">
@@ -1663,48 +1675,56 @@
         <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70 space-y-3">
           <div class="flex items-center justify-between gap-2">
             <div>
-              <h2 class="text-sm sm:text-base font-bold text-slate-900">Eventos especiales y recordatorios del día</h2>
+              <h2 class="text-sm sm:text-base font-bold text-slate-900">Recordatorios</h2>
               <p class="text-xs text-slate-500">Guarda eventos importantes o algo que quieras recordar hoy</p>
             </div>
+            <button
+              type="button"
+              onclick="toggleAddEventoForm()"
+              class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 active:scale-95 text-white text-xs font-bold transition shrink-0">
+              ${state.showAddEventoForm ? 'Cerrar' : '+ Agregar recordatorio'}
+            </button>
           </div>
 
-          <form onsubmit="addEventoEspecial(event)" class="space-y-2">
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <select
-                id="evento-tipo"
-                aria-label="Tipo de recordatorio"
-                class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-semibold text-slate-800">
-                <option value="dia">Recordar del día</option>
-                <option value="especial">Evento especial</option>
-              </select>
-              <input
-                id="evento-fecha"
-                type="date"
-                value="${defaultDate}"
-                class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900"
-              />
-              <input
-                id="evento-titulo"
-                type="text"
-                required
-                placeholder="Ej. Cumpleaños, cita, llamar..."
-                class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400"
-              />
-            </div>
-            <div class="flex gap-2">
-              <input
-                id="evento-nota"
-                type="text"
-                placeholder="Detalle o nota (opcional)"
-                class="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400"
-              />
-              <button
-                type="submit"
-                class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 active:scale-95 text-white text-xs sm:text-sm font-bold transition shrink-0">
-                + Guardar
-              </button>
-            </div>
-          </form>
+          ${state.showAddEventoForm ? `
+            <form onsubmit="addEventoEspecial(event)" class="space-y-2">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <select
+                  id="evento-tipo"
+                  aria-label="Tipo de recordatorio"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-semibold text-slate-800">
+                  <option value="dia">Recordar del día</option>
+                  <option value="especial">Evento especial</option>
+                </select>
+                <input
+                  id="evento-fecha"
+                  type="date"
+                  value="${defaultDate}"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900"
+                />
+                <input
+                  id="evento-titulo"
+                  type="text"
+                  required
+                  placeholder="Ej. Cumpleaños, cita, llamar..."
+                  class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400"
+                />
+              </div>
+              <div class="flex gap-2">
+                <input
+                  id="evento-nota"
+                  type="text"
+                  placeholder="Detalle o nota (opcional)"
+                  class="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400"
+                />
+                <button
+                  type="submit"
+                  class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 active:scale-95 text-white text-xs sm:text-sm font-bold transition shrink-0">
+                  + Guardar
+                </button>
+              </div>
+            </form>
+          ` : ''}
 
           ${eventos.length > 0 ? `
             <div class="space-y-2 pt-1">
@@ -1740,6 +1760,16 @@
       `;
     }
 
+    function toggleAddTareaForm() {
+      state.showAddTareaForm = !state.showAddTareaForm;
+      render();
+    }
+
+    function toggleAddEventoForm() {
+      state.showAddEventoForm = !state.showAddEventoForm;
+      render();
+    }
+
     function addEventoEspecial(e) {
       e.preventDefault();
       const tipo = document.getElementById('evento-tipo')?.value || 'dia';
@@ -1770,6 +1800,68 @@
       saveState();
       render();
       showToast('Recordatorio eliminado', 'info');
+    }
+
+    function openEventoModal() {
+      const defaultDate = toISODateLocal(getTodayDate());
+      openModal(`
+        <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="text-base font-bold text-slate-900">Nuevo recordatorio / evento</h3>
+          <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">✕</button>
+        </div>
+        <form onsubmit="saveEventoModalForm(event)" class="p-5 space-y-3">
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Tipo</label>
+              <select id="modal-evt-tipo" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-semibold text-slate-800">
+                <option value="dia">Recordar del día</option>
+                <option value="especial">Evento especial</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Fecha</label>
+              <input id="modal-evt-fecha" type="date" value="${defaultDate}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Título</label>
+            <input id="modal-evt-titulo" type="text" required placeholder="Ej. Cumpleaños, cita, llamar..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nota (opcional)</label>
+            <input id="modal-evt-nota" type="text" placeholder="Detalle o recordatorio" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900" />
+          </div>
+          <div class="pt-2 flex gap-2">
+            <button type="button" onclick="closeModal()" class="flex-1 py-3 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold">Cancelar</button>
+            <button type="submit" class="flex-1 py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold">Guardar</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveEventoModalForm(e) {
+      e.preventDefault();
+      const tipo = document.getElementById('modal-evt-tipo')?.value || 'dia';
+      const fecha = document.getElementById('modal-evt-fecha')?.value || toISODateLocal(getTodayDate());
+      const titulo = (document.getElementById('modal-evt-titulo')?.value || '').trim();
+      const nota = (document.getElementById('modal-evt-nota')?.value || '').trim();
+      if (!titulo) return;
+
+      if (!Array.isArray(state.data.eventos)) {
+        state.data.eventos = [];
+      }
+      state.data.eventos.unshift({
+        id: generateId('evt'),
+        tipo,
+        fecha,
+        titulo,
+        nota
+      });
+
+      saveState();
+      closeModal();
+      render();
+      showToast('Recordatorio guardado', 'success');
     }
 
     function openEditTareaModal(id) {
@@ -1967,7 +2059,7 @@
 
     function renderFaltaComprarSubTab() {
       const items = state.data.mandado;
-      const defaultPlaces = ['Costco', "Sam's", 'Walmart', 'Aurrera', 'Smart'];
+      const defaultPlaces = ['Costco', 'Sams', 'Walmart', 'Aurrera', 'Smart'];
       const customPlaces = items.map(i => (i.lugar || '').trim()).filter(Boolean);
       const places = Array.from(new Set([...defaultPlaces, ...customPlaces]));
 
@@ -1983,43 +2075,53 @@
 
       return `
         <section class="bg-white rounded-3xl p-4 shadow-soft border border-slate-200/70">
-          <div class="flex items-center gap-2 mb-3">
-            <span class="h-7 w-7 rounded-xl bg-emerald-50 flex items-center justify-center shrink-0">
-              ${getCartMiniIconHTML()}
-            </span>
-            <h2 class="text-sm font-bold text-slate-900">Agregar artículo al mandado</h2>
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="h-7 w-7 rounded-xl bg-emerald-50 flex items-center justify-center shrink-0">
+                ${getCartMiniIconHTML()}
+              </span>
+              <h2 class="text-sm font-bold text-slate-900">Mandado</h2>
+            </div>
+            <button
+              type="button"
+              onclick="toggleAddMandadoForm()"
+              class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold shadow-sm transition shrink-0">
+              ${state.showAddMandadoForm ? 'Cerrar' : '+ Agregar artículo'}
+            </button>
           </div>
 
-          <form onsubmit="addMandadoItem(event)" class="space-y-2">
-            <div class="flex flex-col sm:flex-row gap-2">
-              <input
-                id="mandado-nombre"
-                type="text"
-                required
-                placeholder="Ej. Leche, pan, jabón..."
-                class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white"
-              />
-              <input
-                id="mandado-cantidad"
-                type="text"
-                placeholder="Cant. (ej. 2 L)"
-                class="sm:w-32 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white"
-              />
-            </div>
-            <div class="flex gap-2">
-              <select
-                id="mandado-lugar"
-                aria-label="Supermercado"
-                class="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white">
-                ${places.map(p => `<option value="${escapeHTML(p)}">${escapeHTML(p)}</option>`).join('')}
-              </select>
-              <button
-                type="submit"
-                class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-sm transition shrink-0">
-                + Agregar
-              </button>
-            </div>
-          </form>
+          ${state.showAddMandadoForm ? `
+            <form onsubmit="addMandadoItem(event)" class="space-y-2 mt-3">
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input
+                  id="mandado-nombre"
+                  type="text"
+                  required
+                  placeholder="Ej. Leche, pan, jabón..."
+                  class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white"
+                />
+                <input
+                  id="mandado-cantidad"
+                  type="text"
+                  placeholder="Cant. (ej. 2 L)"
+                  class="sm:w-32 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white"
+                />
+              </div>
+              <div class="flex gap-2">
+                <select
+                  id="mandado-lugar"
+                  aria-label="Supermercado"
+                  class="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white">
+                  ${places.map(p => `<option value="${escapeHTML(p)}">${escapeHTML(p)}</option>`).join('')}
+                </select>
+                <button
+                  type="submit"
+                  class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-sm transition shrink-0">
+                  + Guardar
+                </button>
+              </div>
+            </form>
+          ` : ''}
         </section>
 
         <section class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
@@ -2124,53 +2226,64 @@
 
       return `
         <section class="bg-white rounded-3xl p-4 shadow-soft border border-slate-200/70">
-          <h2 class="text-sm font-bold text-slate-900 mb-1">Inventario de casa</h2>
-          <p class="text-xs text-slate-500 mb-3">Registra lo que ya tienes en casa. Cuando algo se acabe, pásalo al mandado con un toque.</p>
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Inventario de casa</h2>
+              <p class="text-xs text-slate-500">Registra lo que ya tienes en casa y pásalo al mandado cuando falte.</p>
+            </div>
+            <button
+              type="button"
+              onclick="toggleAddInventarioForm()"
+              class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-bold transition shrink-0">
+              ${state.showAddInventarioForm ? 'Cerrar' : '+ Agregar artículo'}
+            </button>
+          </div>
 
-          <form onsubmit="addInventarioItem(event)" class="space-y-2.5">
-            <div class="flex flex-col sm:flex-row gap-2">
-              <input
-                id="inv-nombre"
-                type="text"
-                required
-                placeholder="Ej. Papel higiénico, azúcar, jabón..."
-                class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
-              />
-              <select
-                id="inv-estado"
-                class="sm:w-44 px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white">
-                <option value="Suficiente">Suficiente</option>
-                <option value="Queda poco">Queda poco</option>
-                <option value="Por terminarse">Por terminarse</option>
-                <option value="Agotado">Agotado</option>
-              </select>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input
-                id="inv-ubicacion"
-                list="inv-areas-list"
-                type="text"
-                placeholder="Área de la casa (ej. Cocina, Baño)"
-                class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400"
-              />
-              <datalist id="inv-areas-list">
-                ${areas.map(a => `<option value="${escapeHTML(a)}"></option>`).join('')}
-              </datalist>
-              <div class="flex gap-2">
+          ${state.showAddInventarioForm ? `
+            <form onsubmit="addInventarioItem(event)" class="space-y-2.5 mt-3">
+              <div class="flex flex-col sm:flex-row gap-2">
                 <input
-                  id="inv-nota"
+                  id="inv-nombre"
                   type="text"
-                  placeholder="Nota o cantidad (opcional)"
-                  class="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+                  required
+                  placeholder="Ej. Papel higiénico, azúcar, jabón..."
+                  class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
                 />
-                <button
-                  type="submit"
-                  class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs sm:text-sm font-bold transition shrink-0">
-                  + Guardar
-                </button>
+                <select
+                  id="inv-estado"
+                  class="sm:w-44 px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white">
+                  <option value="Suficiente">Suficiente</option>
+                  <option value="Queda poco">Queda poco</option>
+                  <option value="Agotado">Agotado</option>
+                </select>
               </div>
-            </div>
-          </form>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  id="inv-ubicacion"
+                  list="inv-areas-list"
+                  type="text"
+                  placeholder="Área de la casa (ej. Cocina, Baño)"
+                  class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400"
+                />
+                <datalist id="inv-areas-list">
+                  ${areas.map(a => `<option value="${escapeHTML(a)}"></option>`).join('')}
+                </datalist>
+                <div class="flex gap-2">
+                  <input
+                    id="inv-nota"
+                    type="text"
+                    placeholder="Nota o cantidad (opcional)"
+                    class="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+                  />
+                  <button
+                    type="submit"
+                    class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs sm:text-sm font-bold transition shrink-0">
+                    + Guardar
+                  </button>
+                </div>
+              </div>
+            </form>
+          ` : ''}
         </section>
 
         <!-- Filtro por área de la casa en inventario -->
@@ -2248,8 +2361,7 @@
                         aria-label="Cambiar estado en inventario"
                         class="text-xs font-semibold px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700">
                         <option value="Suficiente" ${item.estado === 'Suficiente' ? 'selected' : ''}>Estado: Suficiente</option>
-                        <option value="Queda poco" ${item.estado === 'Queda poco' ? 'selected' : ''}>Estado: Queda poco</option>
-                        <option value="Por terminarse" ${item.estado === 'Por terminarse' ? 'selected' : ''}>Estado: Por terminarse</option>
+                        <option value="Queda poco" ${(item.estado === 'Queda poco' || item.estado === 'Por terminarse') ? 'selected' : ''}>Estado: Queda poco</option>
                         <option value="Agotado" ${item.estado === 'Agotado' ? 'selected' : ''}>Estado: Agotado</option>
                       </select>
 
@@ -2281,6 +2393,16 @@
 
     function setInventarioAreaFilter(area) {
       state.inventarioAreaFilter = area || 'todas';
+      render();
+    }
+
+    function toggleAddMandadoForm() {
+      state.showAddMandadoForm = !state.showAddMandadoForm;
+      render();
+    }
+
+    function toggleAddInventarioForm() {
+      state.showAddInventarioForm = !state.showAddInventarioForm;
       render();
     }
 
@@ -2428,8 +2550,7 @@
               <label class="block text-xs font-bold text-slate-700 mb-1">Estado</label>
               <select id="edit-inv-estado" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800">
                 <option value="Suficiente" ${item.estado === 'Suficiente' ? 'selected' : ''}>Suficiente</option>
-                <option value="Queda poco" ${item.estado === 'Queda poco' ? 'selected' : ''}>Queda poco</option>
-                <option value="Por terminarse" ${item.estado === 'Por terminarse' ? 'selected' : ''}>Por terminarse</option>
+                <option value="Queda poco" ${(item.estado === 'Queda poco' || item.estado === 'Por terminarse') ? 'selected' : ''}>Queda poco</option>
                 <option value="Agotado" ${item.estado === 'Agotado' ? 'selected' : ''}>Agotado</option>
               </select>
             </div>
@@ -2569,101 +2690,112 @@
         ` : ''}
 
         <section class="bg-white rounded-3xl p-4 shadow-soft border border-slate-200/70">
-          <div class="flex items-center gap-2 mb-1">
-            <span class="h-7 w-7 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-              ${getCartMiniIconHTML()}
-            </span>
-            <h2 class="text-sm font-bold text-slate-900">Registrar recibo por pagar</h2>
-          </div>
-          <p class="text-xs text-slate-500 mb-3">
-            Aparecerá en Inicio y aquí hasta marcarlo como pagado. Si está domiciliado, te avisará 1 día antes de vencer.
-          </p>
-
-          <form onsubmit="addRecibo(event)" class="space-y-2.5">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <input
-                id="recibo-nombre"
-                type="text"
-                required
-                placeholder="Ej. Luz, Agua, Internet, Gas"
-                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
-              />
-              <input
-                id="recibo-monto"
-                type="number"
-                step="0.01"
-                min="0"
-                placeholder="Monto (opcional, ej. 550)"
-                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
-              />
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="h-7 w-7 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                ${getCartMiniIconHTML()}
+              </span>
+              <h2 class="text-sm font-bold text-slate-900">Registrar recibo por pagar</h2>
             </div>
-
-            <div class="grid grid-cols-2 gap-2.5">
-              <div>
-                <label for="recibo-llegada" class="block text-[11px] font-semibold text-slate-600 mb-1">Fecha en que llega</label>
-                <input
-                  id="recibo-llegada"
-                  type="date"
-                  required
-                  value="${defaultArrival}"
-                  class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
-                />
-              </div>
-              <div>
-                <label for="recibo-dias" class="block text-[11px] font-semibold text-slate-600 mb-1">Días para pagar</label>
-                <input
-                  id="recibo-dias"
-                  type="number"
-                  min="1"
-                  max="90"
-                  required
-                  value="15"
-                  class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
-                />
-              </div>
-            </div>
-
-            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-bold text-slate-800">¿Está domiciliado?</span>
-                <input id="recibo-domiciliado" type="hidden" value="false" />
-                <button
-                  id="recibo-dom-btn"
-                  type="button"
-                  onclick="toggleReciboDomForm()"
-                  class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700 transition">
-                  No domiciliado
-                </button>
-              </div>
-              <div id="recibo-dom-card-wrap" class="hidden">
-                <label for="recibo-tarjeta-dom" class="block text-[11px] font-semibold text-slate-600 mb-1">Tarjeta domiciliada</label>
-                <select
-                  id="recibo-tarjeta-dom"
-                  class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-semibold text-slate-800">
-                  ${cardOptions.length > 0
-                    ? cardOptions.map(opt => `<option value="${escapeHTML(opt)}">${escapeHTML(opt)}</option>`).join('')
-                    : `<option value="">Sin tarjetas registradas</option>`
-                  }
-                </select>
-              </div>
-            </div>
-
-            <input
-              id="recibo-nota"
-              type="text"
-              placeholder="Nota o referencia (opcional)"
-              class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
-            />
-
             <button
-              type="submit"
-              class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-bold shadow-sm transition">
-              + Guardar recibo
+              type="button"
+              onclick="toggleAddReciboForm()"
+              class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-bold transition shrink-0">
+              ${state.showAddReciboForm ? 'Cerrar' : '+ Agregar recibo'}
             </button>
-          </form>
+          </div>
+
+          ${state.showAddReciboForm ? `
+            <p class="text-xs text-slate-500 mt-2 mb-3">
+              Aparecerá en Inicio y aquí hasta marcarlo como pagado. Si está domiciliado, te avisará 1 día antes de vencer.
+            </p>
+
+            <form onsubmit="addRecibo(event)" class="space-y-2.5">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input
+                  id="recibo-nombre"
+                  type="text"
+                  required
+                  placeholder="Ej. Luz, Agua, Internet, Gas"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+                />
+                <input
+                  id="recibo-monto"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  placeholder="Monto (opcional, ej. 550)"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+                />
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label for="recibo-llegada" class="block text-[11px] font-semibold text-slate-600 mb-1">Fecha en que llega</label>
+                  <input
+                    id="recibo-llegada"
+                    type="date"
+                    required
+                    value="${defaultArrival}"
+                    class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label for="recibo-dias" class="block text-[11px] font-semibold text-slate-600 mb-1">Días para pagar</label>
+                  <input
+                    id="recibo-dias"
+                    type="number"
+                    min="1"
+                    max="90"
+                    required
+                    value="15"
+                    class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+                  />
+                </div>
+              </div>
+
+              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-slate-800">¿Está domiciliado?</span>
+                  <input id="recibo-domiciliado" type="hidden" value="false" />
+                  <button
+                    id="recibo-dom-btn"
+                    type="button"
+                    onclick="toggleReciboDomForm()"
+                    class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700 transition">
+                    No domiciliado
+                  </button>
+                </div>
+                <div id="recibo-dom-card-wrap" class="hidden">
+                  <label for="recibo-tarjeta-dom" class="block text-[11px] font-semibold text-slate-600 mb-1">Tarjeta domiciliada</label>
+                  <select
+                    id="recibo-tarjeta-dom"
+                    class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-semibold text-slate-800">
+                    ${cardOptions.length > 0
+                      ? cardOptions.map(opt => `<option value="${escapeHTML(opt)}">${escapeHTML(opt)}</option>`).join('')
+                      : `<option value="">Sin tarjetas registradas</option>`
+                    }
+                  </select>
+                </div>
+              </div>
+
+              <input
+                id="recibo-nota"
+                type="text"
+                placeholder="Nota o referencia (opcional)"
+                class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+              />
+
+              <button
+                type="submit"
+                class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-bold shadow-sm transition">
+                + Guardar recibo
+              </button>
+            </form>
+          ` : ''}
         </section>
 
-        <!-- Listado de recibos (envuelto en div para evitar comas entre elementos) -->
+        <!-- Listado de recibos (cada recibo se puede minimizar) -->
         <section class="space-y-2.5">
           ${recibos.length === 0 ? `
             <div class="bg-white rounded-3xl p-6 text-center border border-slate-200/70">
@@ -2673,6 +2805,7 @@
             <div class="space-y-2.5">
               ${recibos.map(r => {
                 const info = evaluateReceipt(r, today);
+                const isExpanded = Boolean(state.expandedReciboIds && state.expandedReciboIds[r.id]);
                 let cardStyle = 'bg-white border-slate-200/70';
                 let pillStyle = 'bg-slate-100 text-slate-700';
 
@@ -2691,61 +2824,70 @@
                 return `
                   <div class="rounded-3xl p-4 shadow-soft border ${cardStyle} space-y-3">
                     <div class="flex items-start justify-between gap-2">
-                      <div class="min-w-0">
+                      <button type="button" onclick="toggleReciboCardExpand('${r.id}')" class="min-w-0 text-left flex-1">
                         <div class="flex items-center gap-2 flex-wrap">
                           <h3 class="text-base font-bold text-slate-900">${escapeHTML(r.nombre)}</h3>
                           <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${pillStyle}">${escapeHTML(info.label)}</span>
                         </div>
-                        <div class="flex items-center gap-2 flex-wrap mt-1">
-                          ${r.domiciliado
-                            ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700">Domiciliado${r.tarjetaDomiciliada ? ` · ${escapeHTML(r.tarjetaDomiciliada)}` : ''}</span>`
-                            : `<span class="text-[11px] font-medium text-slate-500">Pago manual</span>`
-                          }
-                        </div>
-                        <p class="text-xs text-slate-600 mt-1">
-                          Llega: <strong class="font-semibold">${formatShortDateES(r.fechaLlegada)}</strong> · Plazo: <strong class="font-semibold">${r.diasParaPagar} días</strong>
-                          ${info.vencimiento ? `· Vence: <strong class="font-semibold">${formatShortDateES(toISODateLocal(info.vencimiento))}</strong>` : ''}
-                        </p>
-                        ${r.nota ? `<p class="text-xs text-slate-500 mt-0.5">${escapeHTML(r.nota)}</p>` : ''}
-                      </div>
-
-                      <div class="text-right shrink-0">
-                        ${r.monto ? `<p class="text-base font-extrabold text-slate-900">${formatMoney(r.monto)}</p>` : `<p class="text-xs text-slate-400">Sin monto</p>`}
-                      </div>
-                    </div>
-
-                    <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/60">
-                      <div class="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onclick="toggleReciboPagado('${r.id}')"
-                          class="px-3.5 py-2 rounded-xl text-xs font-bold active:scale-95 transition ${r.pagado ? 'bg-slate-200 text-slate-800 hover:bg-slate-300' : 'bg-emerald-600 text-white hover:bg-emerald-700'}">
-                          ${r.pagado ? 'Marcar pendiente' : 'Marcar pagado'}
-                        </button>
-                        <button
-                          type="button"
-                          onclick="toggleReciboDomiciliadoExisting('${r.id}')"
-                          class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold active:scale-95 transition">
-                          ${r.domiciliado ? 'Quitar domiciliado' : 'Hacer domiciliado'}
-                        </button>
-                        <button
-                          type="button"
-                          onclick="renewReciboCycle('${r.id}')"
-                          class="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-bold active:scale-95 transition">
-                          Nuevo mes (+30d)
-                        </button>
-                      </div>
-
-                      <button
-                        type="button"
-                        onclick="deleteRecibo('${r.id}')"
-                        aria-label="Eliminar recibo"
-                        class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                          <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
-                        </svg>
+                        ${isExpanded ? `
+                          <div class="flex items-center gap-2 flex-wrap mt-1">
+                            ${r.domiciliado
+                              ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700">Domiciliado${r.tarjetaDomiciliada ? ` · ${escapeHTML(r.tarjetaDomiciliada)}` : ''}</span>`
+                              : `<span class="text-[11px] font-medium text-slate-500">Pago manual</span>`
+                            }
+                          </div>
+                          <p class="text-xs text-slate-600 mt-1">
+                            Llega: <strong class="font-semibold">${formatShortDateES(r.fechaLlegada)}</strong> · Plazo: <strong class="font-semibold">${r.diasParaPagar} días</strong>
+                            ${info.vencimiento ? `· Vence: <strong class="font-semibold">${formatShortDateES(toISODateLocal(info.vencimiento))}</strong>` : ''}
+                          </p>
+                          ${r.nota ? `<p class="text-xs text-slate-500 mt-0.5">${escapeHTML(r.nota)}</p>` : ''}
+                        ` : ''}
                       </button>
+
+                      <div class="flex items-center gap-2 shrink-0">
+                        <div class="text-right">
+                          ${r.monto ? `<p class="text-base font-extrabold text-slate-900">${formatMoney(r.monto)}</p>` : `<p class="text-xs text-slate-400">Sin monto</p>`}
+                        </div>
+                        <button type="button" onclick="toggleReciboCardExpand('${r.id}')" aria-label="Minimizar o expandir recibo" class="p-1.5 rounded-xl hover:bg-black/5 transition">
+                          ${getMinimizeIconHTML(isExpanded)}
+                        </button>
+                      </div>
                     </div>
+
+                    ${isExpanded ? `
+                      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/60">
+                        <div class="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onclick="toggleReciboPagado('${r.id}')"
+                            class="px-3.5 py-2 rounded-xl text-xs font-bold active:scale-95 transition ${r.pagado ? 'bg-slate-200 text-slate-800 hover:bg-slate-300' : 'bg-emerald-600 text-white hover:bg-emerald-700'}">
+                            ${r.pagado ? 'Marcar pendiente' : 'Marcar pagado'}
+                          </button>
+                          <button
+                            type="button"
+                            onclick="toggleReciboDomiciliadoExisting('${r.id}')"
+                            class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold active:scale-95 transition">
+                            ${r.domiciliado ? 'Quitar domiciliado' : 'Hacer domiciliado'}
+                          </button>
+                          <button
+                            type="button"
+                            onclick="renewReciboCycle('${r.id}')"
+                            class="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-bold active:scale-95 transition">
+                            Nuevo mes (+30d)
+                          </button>
+                        </div>
+
+                        <button
+                          type="button"
+                          onclick="deleteRecibo('${r.id}')"
+                          aria-label="Eliminar recibo"
+                          class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+                          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                          </svg>
+                        </button>
+                      </div>
+                    ` : ''}
                   </div>
                 `;
               }).join('')}
@@ -2753,12 +2895,12 @@
           `}
         </section>
 
-        <!-- Apartado de Suscripciones Activas con fecha de cobro y color estilo app -->
+        <!-- Apartado de Suscripciones Activas con edición y tarjeta vinculada -->
         <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70 space-y-3">
           <div class="flex items-center justify-between gap-2">
             <div>
               <h2 class="text-sm sm:text-base font-bold text-slate-900">Suscripciones activas</h2>
-              <p class="text-xs text-slate-500">Fecha de cobro y color estilo icono de app</p>
+              <p class="text-xs text-slate-500">Fecha de cobro, tarjeta vinculada y color estilo app</p>
             </div>
             <button
               type="button"
@@ -2789,12 +2931,16 @@
                         <p class="text-sm font-bold text-slate-900 truncate">${escapeHTML(sub.nombre)}</p>
                         <p class="text-xs text-slate-600">
                           Cobro: <strong>${formatShortDateES(sub.fechaCobro)}</strong>
+                          ${sub.tarjetaVinculada ? ` · <strong>${escapeHTML(sub.tarjetaVinculada)}</strong>` : ''}
                           ${sub.nota ? ` · ${escapeHTML(sub.nota)}` : ''}
                         </p>
                       </div>
                     </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                      ${sub.monto ? `<span class="text-sm font-extrabold text-slate-900">${formatMoney(sub.monto)}</span>` : ''}
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      ${sub.monto ? `<span class="text-sm font-extrabold text-slate-900 mr-1">${formatMoney(sub.monto)}</span>` : ''}
+                      <button type="button" onclick="openSuscripcionModal('${sub.id}')" aria-label="Editar suscripción" class="p-1.5 rounded-xl text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition">
+                        ${getEditIconHTML()}
+                      </button>
                       <button type="button" onclick="deleteSuscripcion('${sub.id}')" aria-label="Eliminar suscripción" class="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                           <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -2808,6 +2954,17 @@
           `}
         </section>
       `;
+    }
+
+    function toggleAddReciboForm() {
+      state.showAddReciboForm = !state.showAddReciboForm;
+      render();
+    }
+
+    function toggleReciboCardExpand(id) {
+      if (!state.expandedReciboIds) state.expandedReciboIds = {};
+      state.expandedReciboIds[id] = !state.expandedReciboIds[id];
+      render();
     }
 
     function toggleReciboDomForm() {
@@ -2896,23 +3053,26 @@
       showToast('Recibo eliminado', 'info');
     }
 
-    function openSuscripcionModal() {
-      const defaultDate = toISODateLocal(getTodayDate());
-      const initialColor = SUB_COLOR_PRESETS[0].hex;
+    function openSuscripcionModal(subId = null) {
+      const existing = subId ? state.data.suscripciones.find(s => s.id === subId) : null;
+      const defaultDate = existing?.fechaCobro || toISODateLocal(getTodayDate());
+      const initialColor = existing?.color || SUB_COLOR_PRESETS[0].hex;
+      const cardOptions = getCardOptionsForDomiciliacion();
 
       openModal(`
         <div class="p-5 border-b border-slate-100 flex items-center justify-between">
-          <h3 class="text-base font-bold text-slate-900">Nueva suscripción activa</h3>
+          <h3 class="text-base font-bold text-slate-900">${existing ? 'Editar suscripción' : 'Nueva suscripción activa'}</h3>
           <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">✕</button>
         </div>
 
-        <form onsubmit="saveSuscripcionForm(event)" class="p-5 space-y-3.5 overflow-y-auto">
+        <form onsubmit="saveSuscripcionForm(event, '${existing ? existing.id : ''}')" class="p-5 space-y-3.5 overflow-y-auto">
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">Nombre de la app o servicio</label>
             <input
               id="modal-sub-nombre"
               type="text"
               required
+              value="${escapeHTML(existing?.nombre || '')}"
               placeholder="Ej. Streaming video, música, gym..."
               class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900"
             />
@@ -2936,10 +3096,21 @@
                 type="number"
                 step="0.01"
                 min="0"
+                value="${existing?.monto ?? ''}"
                 placeholder="Ej. 199"
                 class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900"
               />
             </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Tarjeta vinculada</label>
+            <select
+              id="modal-sub-tarjeta"
+              class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-semibold text-slate-800">
+              <option value="">Sin tarjeta vinculada</option>
+              ${cardOptions.map(opt => `<option value="${escapeHTML(opt)}" ${(existing?.tarjetaVinculada || '') === opt ? 'selected' : ''}>${escapeHTML(opt)}</option>`).join('')}
+            </select>
           </div>
 
           <div>
@@ -2968,6 +3139,7 @@
             <input
               id="modal-sub-nota"
               type="text"
+              value="${escapeHTML(existing?.nota || '')}"
               placeholder="Ej. Plan anual o mensual"
               class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900"
             />
@@ -2986,29 +3158,41 @@
       if (el) el.value = hex;
     }
 
-    function saveSuscripcionForm(e) {
+    function saveSuscripcionForm(e, editId = '') {
       e.preventDefault();
       const nombre = document.getElementById('modal-sub-nombre').value.trim();
       const fechaCobro = document.getElementById('modal-sub-fecha').value;
       const montoVal = document.getElementById('modal-sub-monto').value;
+      const tarjetaVinculada = document.getElementById('modal-sub-tarjeta')?.value || '';
       const color = document.getElementById('modal-sub-color').value || '#6366f1';
       const nota = document.getElementById('modal-sub-nota').value.trim();
 
       if (!nombre || !fechaCobro) return;
 
-      state.data.suscripciones.unshift({
-        id: generateId('sub'),
+      const payload = {
         nombre,
         fechaCobro,
         monto: montoVal ? parseFloat(montoVal) : null,
+        tarjetaVinculada,
         color,
         nota
-      });
+      };
+
+      if (editId) {
+        const sub = state.data.suscripciones.find(s => s.id === editId);
+        if (sub) Object.assign(sub, payload);
+        showToast('Suscripción actualizada', 'success');
+      } else {
+        state.data.suscripciones.unshift({
+          id: generateId('sub'),
+          ...payload
+        });
+        showToast('Suscripción agregada', 'success');
+      }
 
       saveState();
       closeModal();
       render();
-      showToast('Suscripción agregada', 'success');
     }
 
     function deleteSuscripcion(id) {
@@ -3042,6 +3226,46 @@
       const monthTotal = purchasesSum + installmentsCurrentMonth + receiptsMonthSum;
 
       const spendComp = getMonthlySpendingSummary(state.selectedMonth, today);
+      const egresosOpen = state.tarjetasOpen.egresosMes !== false;
+      const hormigaOpen = state.tarjetasOpen.hormiga !== false;
+
+      // Gastos hormiga combinados (débito/efectivo + crédito)
+      const debitoHormigas = (Array.isArray(debito.movimientos) ? debito.movimientos : [])
+        .filter(m => m.tipo === 'cargo' && m.esHormiga)
+        .map(m => ({ ...m, origen: m.cuentaNombre || 'Débito / Efectivo', sourceType: 'debito' }));
+      const creditoHormigas = state.data.comprasMensuales
+        .filter(c => c.esHormiga)
+        .map(c => ({ ...c, origen: c.tarjetaNombre || 'Tarjeta crédito', fecha: c.fecha || `${c.mes || state.selectedMonth}-05`, sourceType: 'credito' }));
+      const allHormigas = [...debitoHormigas, ...creditoHormigas];
+
+      const currentYM = getCurrentYearMonth();
+      const [yStr, mStr] = currentYM.split('-');
+      const prevDate = new Date(parseInt(yStr, 10), parseInt(mStr, 10) - 2, 1);
+      const prevYM = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+
+      const hormigaMonthTotal = allHormigas
+        .filter(h => (h.fecha || '').startsWith(currentYM))
+        .reduce((s, h) => s + (Number(h.monto) || 0), 0);
+      const hormigaPrevMonthTotal = allHormigas
+        .filter(h => (h.fecha || '').startsWith(prevYM))
+        .reduce((s, h) => s + (Number(h.monto) || 0), 0);
+
+      const getWeekBucket = (isoDate) => {
+        const d = parseISODateLocal(isoDate);
+        if (!d) return 3;
+        const day = d.getDate();
+        return day <= 7 ? 0 : day <= 14 ? 1 : day <= 21 ? 2 : 3;
+      };
+      const currDay = today.getDate();
+      const currWeekBucket = currDay <= 7 ? 0 : currDay <= 14 ? 1 : currDay <= 21 ? 2 : 3;
+      const hormigaCurrWeek = allHormigas
+        .filter(h => (h.fecha || '').startsWith(currentYM) && getWeekBucket(h.fecha) === currWeekBucket)
+        .reduce((s, h) => s + (Number(h.monto) || 0), 0);
+      const hormigaPrevWeek = currWeekBucket > 0
+        ? allHormigas
+            .filter(h => (h.fecha || '').startsWith(currentYM) && getWeekBucket(h.fecha) === currWeekBucket - 1)
+            .reduce((s, h) => s + (Number(h.monto) || 0), 0)
+        : 0;
 
       const byCardMap = {};
       monthCompras.forEach(c => {
@@ -3058,165 +3282,67 @@
       return `
         <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
-            <div>
-              <h2 class="text-sm sm:text-base font-bold text-slate-900">Egresos del mes (${escapeHTML(formatYearMonthES(state.selectedMonth))})</h2>
-              <p class="text-xs text-slate-500">Sí es funcional: suma compras, MSI, débito/efectivo, recibos y suscripciones</p>
-            </div>
-            <span class="text-lg sm:text-xl font-extrabold text-slate-900">${formatMoney(spendComp.total)}</span>
-          </div>
-
-          <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[11px]">
-            <div class="p-2 rounded-xl bg-slate-50 border border-slate-200/70">
-              <span class="text-slate-500 block">Compras TDC</span>
-              <strong class="text-slate-900">${formatMoney(spendComp.comprasTarjeta)}</strong>
-            </div>
-            <div class="p-2 rounded-xl bg-indigo-50/70 border border-indigo-200/70">
-              <span class="text-indigo-700 block">MSI del mes</span>
-              <strong class="text-indigo-900">${formatMoney(spendComp.msi)}</strong>
-            </div>
-            <div class="p-2 rounded-xl bg-blue-50/70 border border-blue-200/70">
-              <span class="text-blue-700 block">Débito + Efectivo</span>
-              <strong class="text-blue-900">${formatMoney(spendComp.comprasDebito + spendComp.comprasEfectivo)}</strong>
-            </div>
-            <div class="p-2 rounded-xl bg-amber-50/70 border border-amber-200/70">
-              <span class="text-amber-800 block">Recibos</span>
-              <strong class="text-amber-950">${formatMoney(spendComp.recibos)}</strong>
-            </div>
-            <div class="p-2 rounded-xl bg-purple-50/70 border border-purple-200/70 col-span-2 sm:col-span-2 flex items-center justify-between">
-              <span class="text-purple-800 font-semibold">Suscripciones activas</span>
-              <strong class="text-purple-950">${formatMoney(spendComp.suscripciones)}</strong>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
-              <span class="text-slate-600 font-medium">vs Mes pasado (${formatMoney(spendComp.prevTotal)})</span>
-              <strong class="${spendComp.diffPrevMonth > 0 ? 'text-rose-600' : 'text-emerald-700'}">
-                ${spendComp.diffPrevMonth > 0 ? '+' : ''}${formatMoney(spendComp.diffPrevMonth)}
-              </strong>
-            </div>
-            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
-              <span class="text-slate-600 font-medium">Sem. actual (${formatMoney(spendComp.currentWeekTotal)}) vs anterior (${formatMoney(spendComp.lastWeekTotal)})</span>
-              <strong class="${spendComp.diffLastWeek > 0 ? 'text-rose-600' : 'text-emerald-700'}">
-                ${spendComp.diffLastWeek > 0 ? '+' : ''}${formatMoney(spendComp.diffLastWeek)}
-              </strong>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1 text-[11px]">
-            ${spendComp.semanas.map((sem, idx) => {
-              const isCurr = idx === spendComp.currentWeekIdx;
-              return `
-                <div class="p-2 rounded-xl border ${isCurr ? 'bg-indigo-50/80 border-indigo-200' : 'bg-slate-50 border-slate-200/60'}">
-                  <span class="block text-[10px] ${isCurr ? 'text-indigo-700 font-bold' : 'text-slate-500'}">${escapeHTML(sem.label)}</span>
-                  <strong class="text-slate-900">${formatMoney(sem.total)}</strong>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        </section>
-
-        <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70">
-          <div class="flex items-center justify-between gap-2">
-            <button type="button" onclick="toggleTarjetasSection('credito')" class="flex items-center gap-2 text-left flex-1 min-w-0">
+            <button type="button" onclick="toggleTarjetasSection('egresosMes')" class="flex items-center justify-between gap-2 text-left flex-1 min-w-0">
               <div class="min-w-0">
-                <h2 class="text-sm sm:text-base font-bold text-slate-900 truncate">Tarjetas de crédito</h2>
-                ${!state.tarjetasOpen.credito
-                  ? `<p class="text-xs font-medium text-slate-600 truncate mt-0.5">${tarjetas.length} ${tarjetas.length === 1 ? 'tarjeta registrada' : 'tarjetas registradas'}</p>`
-                  : `<p class="text-xs text-slate-500">Corte, fecha límite de pago, días de uso y saldo</p>`
-                }
+                <h2 class="text-sm sm:text-base font-bold text-slate-900 truncate">Resumen de movimientos (${escapeHTML(formatYearMonthES(state.selectedMonth))})</h2>
+                ${!egresosOpen ? `<p class="text-xs text-slate-500">vs Mes pasado: ${spendComp.diffPrevMonth > 0 ? '+' : ''}${formatMoney(spendComp.diffPrevMonth)}</p>` : ''}
               </div>
-              ${secChevron(state.tarjetasOpen.credito)}
-            </button>
-            <button
-              type="button"
-              onclick="openCardModal()"
-              class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-bold transition shrink-0">
-              + Tarjeta
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="text-lg sm:text-xl font-extrabold text-slate-900">${formatMoney(spendComp.total)}</span>
+                ${secChevron(egresosOpen)}
+              </div>
             </button>
           </div>
 
-          ${state.tarjetasOpen.credito ? `
-            <div class="mt-3 space-y-3">
-              ${tarjetas.length === 0 ? `
-                <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 text-center">
-                  <p class="text-xs sm:text-sm text-slate-500">No tienes tarjetas de crédito registradas aún.</p>
-                </div>
-              ` : `
-                <div class="space-y-3">
-                  ${tarjetas.map(card => {
-                    const bgHex = card.color || '#4f46e5';
-                    const light = isLightColor(bgHex);
-                    const textCls = light ? 'text-slate-900' : 'text-white';
-                    const subCls = light ? 'text-slate-700' : 'text-white/80';
-                    const evalItem = rec.items.find(i => i.card.id === card.id);
-                    const isBest = rec.bestCard && rec.bestCard.card.id === card.id;
-                    const disponible = getCardAvailableCredit(card);
+          ${egresosOpen ? `
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[11px]">
+              <div class="p-2 rounded-xl bg-slate-50 border border-slate-200/70">
+                <span class="text-slate-500 block">Compras TDC</span>
+                <strong class="text-slate-900">${formatMoney(spendComp.comprasTarjeta)}</strong>
+              </div>
+              <div class="p-2 rounded-xl bg-indigo-50/70 border border-indigo-200/70">
+                <span class="text-indigo-700 block">MSI del mes</span>
+                <strong class="text-indigo-900">${formatMoney(spendComp.msi)}</strong>
+              </div>
+              <div class="p-2 rounded-xl bg-blue-50/70 border border-blue-200/70">
+                <span class="text-blue-700 block">Débito + Efectivo</span>
+                <strong class="text-blue-900">${formatMoney(spendComp.comprasDebito + spendComp.comprasEfectivo)}</strong>
+              </div>
+              <div class="p-2 rounded-xl bg-amber-50/70 border border-amber-200/70">
+                <span class="text-amber-800 block">Recibos</span>
+                <strong class="text-amber-950">${formatMoney(spendComp.recibos)}</strong>
+              </div>
+              <div class="p-2 rounded-xl bg-purple-50/70 border border-purple-200/70 col-span-2 sm:col-span-2 flex items-center justify-between">
+                <span class="text-purple-800 font-semibold">Suscripciones activas</span>
+                <strong class="text-purple-950">${formatMoney(spendComp.suscripciones)}</strong>
+              </div>
+            </div>
 
-                    return `
-                      <div class="rounded-2xl p-4 shadow-card transition relative" style="background-color: ${escapeHTML(bgHex)};">
-                        <div class="flex items-start justify-between gap-2">
-                          <div>
-                            <div class="flex items-center gap-2 flex-wrap">
-                              <h3 class="text-base font-extrabold ${textCls}">${escapeHTML(card.nombre)}</h3>
-                              ${isBest ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-black/20 ${textCls}">Usar hoy</span>` : ''}
-                            </div>
-                            <p class="text-xs font-semibold mt-1 ${subCls}">
-                              Día de corte: <strong class="${textCls}">${card.diaCorte}</strong>
-                              ${card.fechaLimitePago ? ` · Límite pago: <strong class="${textCls}">${escapeHTML(card.fechaLimitePago)}</strong>` : ''}
-                            </p>
-                            <p class="text-xs font-medium mt-0.5 ${textCls}">Intervalo de uso: <strong>${escapeHTML(formatUsageInterval(card))}</strong></p>
-                          </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
+                <span class="text-slate-600 font-medium">vs Mes pasado (${formatMoney(spendComp.prevTotal)})</span>
+                <strong class="${spendComp.diffPrevMonth > 0 ? 'text-rose-600' : 'text-emerald-700'}">
+                  ${spendComp.diffPrevMonth > 0 ? '+' : ''}${formatMoney(spendComp.diffPrevMonth)}
+                </strong>
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
+                <span class="text-slate-600 font-medium">Sem. actual (${formatMoney(spendComp.currentWeekTotal)}) vs anterior (${formatMoney(spendComp.lastWeekTotal)})</span>
+                <strong class="${spendComp.diffLastWeek > 0 ? 'text-rose-600' : 'text-emerald-700'}">
+                  ${spendComp.diffLastWeek > 0 ? '+' : ''}${formatMoney(spendComp.diffLastWeek)}
+                </strong>
+              </div>
+            </div>
 
-                          <div class="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onclick="openCardModal('${card.id}')"
-                              class="px-2.5 py-1.5 rounded-xl bg-black/15 hover:bg-black/25 ${textCls} text-xs font-bold transition">
-                              Editar / Color
-                            </button>
-                            <button
-                              type="button"
-                              onclick="deleteCard('${card.id}')"
-                              aria-label="Eliminar tarjeta"
-                              class="p-1.5 rounded-xl bg-black/15 hover:bg-black/25 ${textCls} transition">
-                              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                              </svg>
-                            </button>
-                          </div>
-                        </div>
-
-                        <div class="mt-3 pt-2.5 border-t border-black/10 grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs ${textCls}">
-                          <div>
-                            <span class="block text-[10px] ${subCls}">Saldo / Deuda</span>
-                            <strong class="text-sm font-extrabold">${formatMoney(card.saldo || 0)}</strong>
-                          </div>
-                          <div>
-                            <span class="block text-[10px] ${subCls}">Disponible</span>
-                            <strong class="text-sm font-extrabold">${formatMoney(disponible)}</strong>
-                          </div>
-                          ${card.limite ? `
-                            <div>
-                              <span class="block text-[10px] ${subCls}">Límite total</span>
-                              <strong class="text-sm font-extrabold">${formatMoney(card.limite)}</strong>
-                            </div>
-                          ` : ''}
-                        </div>
-
-                        ${evalItem ? `
-                          <p class="text-xs mt-2 pt-2 border-t border-black/10 ${textCls}">
-                            ${escapeHTML(evalItem.reason)}
-                          </p>
-                        ` : ''}
-                        ${card.nota ? `
-                          <p class="text-[11px] mt-1 ${subCls}">${escapeHTML(card.nota)}</p>
-                        ` : ''}
-                      </div>
-                    `;
-                  }).join('')}
-                </div>
-              `}
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1 text-[11px]">
+              ${spendComp.semanas.map((sem, idx) => {
+                const isCurr = idx === spendComp.currentWeekIdx;
+                return `
+                  <div class="p-2 rounded-xl border ${isCurr ? 'bg-indigo-50/80 border-indigo-200' : 'bg-slate-50 border-slate-200/60'}">
+                    <span class="block text-[10px] ${isCurr ? 'text-indigo-700 font-bold' : 'text-slate-500'}">${escapeHTML(sem.label)}</span>
+                    <strong class="text-slate-900">${formatMoney(sem.total)}</strong>
+                  </div>
+                `;
+              }).join('')}
             </div>
           ` : ''}
         </section>
@@ -3313,6 +3439,15 @@
                     aria-label="Fecha de compra o movimiento"
                     class="px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 shrink-0"
                   />
+                  <input id="debito-mov-hormiga" type="hidden" value="false" />
+                  <button
+                    id="debito-mov-hormiga-btn"
+                    type="button"
+                    onclick="toggleHormigaInput('debito-mov-hormiga', 'debito-mov-hormiga-btn')"
+                    title="Marcar como gasto hormiga"
+                    class="px-2.5 py-2 rounded-xl bg-slate-100 border border-slate-200 text-sm transition shrink-0">
+                    🐜
+                  </button>
                   <button
                     type="submit"
                     class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs sm:text-sm font-bold transition shrink-0">
@@ -3328,14 +3463,21 @@
                     return `
                       <div class="py-2 flex items-center justify-between gap-2">
                         <div class="min-w-0">
-                          <p class="text-xs sm:text-sm font-semibold text-slate-800 truncate">${escapeHTML(m.concepto || (isAbono ? 'Abono' : 'Cargo'))}</p>
+                          <p class="text-xs sm:text-sm font-semibold text-slate-800 truncate">
+                            ${m.esHormiga ? '🐜 ' : ''}${escapeHTML(m.concepto || (isAbono ? 'Abono' : 'Cargo'))}
+                          </p>
                           <p class="text-[11px] text-slate-500">
                             ${m.cuentaNombre ? `${escapeHTML(m.cuentaNombre)} · ` : ''}${m.fecha ? formatShortDateES(m.fecha) : ''} · Saldo restante: <strong class="text-blue-700">${formatMoney(m.saldoRestante ?? debito.saldo)}</strong>
                           </p>
                         </div>
-                        <span class="text-xs sm:text-sm font-extrabold shrink-0 ${isAbono ? 'text-blue-600' : 'text-rose-600'}">
-                          ${isAbono ? '+' : '-'}${formatMoney(m.monto)}
-                        </span>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                          <span class="text-xs sm:text-sm font-extrabold ${isAbono ? 'text-blue-600' : 'text-rose-600'}">
+                            ${isAbono ? '+' : '-'}${formatMoney(m.monto)}
+                          </span>
+                          <button type="button" onclick="openEditDebitoMovimientoModal('${m.id}')" aria-label="Editar movimiento" class="p-1.5 rounded-xl text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition">
+                            ${getEditIconHTML()}
+                          </button>
+                        </div>
                       </div>
                     `;
                   }).join('')}
@@ -3433,6 +3575,15 @@
                     placeholder="Concepto (ej. Súper, gasolina, farmacia)"
                     class="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400"
                   />
+                  <input id="compra-hormiga" type="hidden" value="false" />
+                  <button
+                    id="compra-hormiga-btn"
+                    type="button"
+                    onclick="toggleHormigaInput('compra-hormiga', 'compra-hormiga-btn')"
+                    title="Marcar como gasto hormiga"
+                    class="px-2.5 py-2 rounded-xl bg-slate-100 border border-slate-200 text-sm transition shrink-0">
+                    🐜
+                  </button>
                   <button
                     type="submit"
                     class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs sm:text-sm font-bold transition shrink-0">
@@ -3455,12 +3606,15 @@
                         <div class="py-2 flex items-center justify-between gap-2">
                           <div class="min-w-0">
                             <p class="text-xs sm:text-sm font-semibold text-slate-800 truncate">
-                              ${escapeHTML(c.concepto || 'Compra del mes')}
+                              ${c.esHormiga ? '🐜 ' : ''}${escapeHTML(c.concepto || 'Compra del mes')}
                             </p>
                             <p class="text-[11px] text-slate-500">${escapeHTML(c.tarjetaNombre || 'General')}</p>
                           </div>
-                          <div class="flex items-center gap-2 shrink-0">
+                          <div class="flex items-center gap-1.5 shrink-0">
                             <span class="text-xs sm:text-sm font-bold text-slate-900">${formatMoney(c.monto)}</span>
+                            <button type="button" onclick="openEditMonthlyPurchaseModal('${c.id}')" aria-label="Editar compra" class="text-slate-400 hover:text-indigo-600 p-1">
+                              ${getEditIconHTML()}
+                            </button>
                             <button type="button" onclick="deleteMonthlyPurchase('${c.id}')" class="text-slate-400 hover:text-rose-600 p-1">
                               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -3474,6 +3628,51 @@
                 </div>
               ` : ''}
             </div>
+          ` : ''}
+        </section>
+
+        <!-- Sección de Gastos Hormiga (Débito/Efectivo + Crédito) y comparativas -->
+        <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70 space-y-2.5">
+          <button type="button" onclick="toggleTarjetasSection('hormiga')" class="flex items-center justify-between gap-2 text-left w-full">
+            <div class="min-w-0">
+              <h2 class="text-sm sm:text-base font-bold text-slate-900 truncate">🐜 Gastos hormiga</h2>
+              <p class="text-xs text-slate-500">Suma débito, efectivo y crédito · Comparativa semanal y mensual</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="text-base sm:text-lg font-extrabold text-amber-700">${formatMoney(hormigaMonthTotal)}</span>
+              ${secChevron(hormigaOpen)}
+            </div>
+          </button>
+
+          ${hormigaOpen ? `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
+              <div class="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/70 flex items-center justify-between">
+                <span class="text-slate-700 font-medium">Mes actual vs mes pasado (${formatMoney(hormigaPrevMonthTotal)})</span>
+                <strong class="${(hormigaMonthTotal - hormigaPrevMonthTotal) > 0 ? 'text-rose-600' : 'text-emerald-700'}">
+                  ${(hormigaMonthTotal - hormigaPrevMonthTotal) > 0 ? '+' : ''}${formatMoney(hormigaMonthTotal - hormigaPrevMonthTotal)}
+                </strong>
+              </div>
+              <div class="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/70 flex items-center justify-between">
+                <span class="text-slate-700 font-medium">Sem. actual (${formatMoney(hormigaCurrWeek)}) vs anterior (${formatMoney(hormigaPrevWeek)})</span>
+                <strong class="${(hormigaCurrWeek - hormigaPrevWeek) > 0 ? 'text-rose-600' : 'text-emerald-700'}">
+                  ${(hormigaCurrWeek - hormigaPrevWeek) > 0 ? '+' : ''}${formatMoney(hormigaCurrWeek - hormigaPrevWeek)}
+                </strong>
+              </div>
+            </div>
+
+            ${allHormigas.length > 0 ? `
+              <div class="divide-y divide-slate-100 border-t border-slate-100 pt-1 max-h-48 overflow-y-auto">
+                ${allHormigas.map(h => `
+                  <div class="py-2 flex items-center justify-between gap-2 text-xs">
+                    <div class="min-w-0">
+                      <p class="font-semibold text-slate-800 truncate">🐜 ${escapeHTML(h.concepto || 'Gasto hormiga')}</p>
+                      <p class="text-[11px] text-slate-500">${escapeHTML(h.origen)} · ${h.fecha ? formatShortDateES(h.fecha) : ''}</p>
+                    </div>
+                    <strong class="font-extrabold text-amber-800 shrink-0">${formatMoney(h.monto)}</strong>
+                  </div>
+                `).join('')}
+              </div>
+            ` : `<p class="text-xs text-slate-400">Activa el botón 🐜 al registrar un cargo en Débito/Efectivo o una compra en Crédito.</p>`}
           ` : ''}
         </section>
 
@@ -3937,6 +4136,7 @@
       const monto = parseFloat(montoEl.value);
       const concepto = conceptoEl.value.trim();
       const fechaMov = (fechaEl && fechaEl.value) ? fechaEl.value : toISODateLocal(getTodayDate());
+      const esHormiga = tipo === 'cargo' && (document.getElementById('debito-mov-hormiga')?.value === 'true');
 
       if (isNaN(monto) || monto <= 0) return;
 
@@ -3964,6 +4164,7 @@
         cuentaNombre: targetAcc.nombre,
         concepto: concepto || (tipo === 'abono' ? 'Abono' : 'Cargo'),
         fecha: fechaMov,
+        esHormiga,
         saldoRestante: nextTotalSaldo
       });
 
@@ -3971,6 +4172,86 @@
       saveState();
       render();
       showToast(`Movimiento registrado (${formatShortDateES(fechaMov)}) · Saldo disponible: ${formatMoney(nextTotalSaldo)}`, 'success');
+    }
+
+    function toggleHormigaInput(hiddenId, btnId) {
+      const hidden = document.getElementById(hiddenId);
+      const btn = document.getElementById(btnId);
+      if (!hidden || !btn) return;
+      const nextVal = hidden.value !== 'true';
+      hidden.value = nextVal ? 'true' : 'false';
+      btn.className = nextVal
+        ? 'px-2.5 py-2 rounded-xl bg-amber-100 border border-amber-400 text-sm transition shrink-0'
+        : 'px-2.5 py-2 rounded-xl bg-slate-100 border border-slate-200 text-sm transition shrink-0';
+    }
+
+    function openEditDebitoMovimientoModal(movId) {
+      const deb = normalizeDebitoAndCash(state.data.debito);
+      const mov = deb.movimientos.find(m => m.id === movId);
+      if (!mov) return;
+
+      openModal(`
+        <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="text-base font-bold text-slate-900">Editar movimiento</h3>
+          <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">✕</button>
+        </div>
+        <form onsubmit="saveEditDebitoMovimientoForm(event, '${mov.id}')" class="p-5 space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Concepto</label>
+            <input id="edit-deb-concepto" type="text" required value="${escapeHTML(mov.concepto || '')}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900" />
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Monto ($)</label>
+              <input id="edit-deb-monto" type="number" step="0.01" min="0.01" required value="${Number(mov.monto) || 0}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Fecha</label>
+              <input id="edit-deb-fecha" type="date" value="${escapeHTML(mov.fecha || toISODateLocal(getTodayDate()))}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900" />
+            </div>
+          </div>
+          <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 pt-1">
+            <input id="edit-deb-hormiga" type="checkbox" ${mov.esHormiga ? 'checked' : ''} class="rounded border-slate-300 text-amber-600" />
+            <span>🐜 Marcar como gasto hormiga</span>
+          </label>
+          <div class="pt-2 flex gap-2">
+            <button type="button" onclick="closeModal()" class="flex-1 py-3 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold">Cancelar</button>
+            <button type="submit" class="flex-1 py-3 rounded-xl bg-blue-600 text-white text-sm font-bold">Guardar</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveEditDebitoMovimientoForm(e, movId) {
+      e.preventDefault();
+      const deb = normalizeDebitoAndCash(state.data.debito);
+      const mov = deb.movimientos.find(m => m.id === movId);
+      if (!mov) return;
+
+      const nextConcepto = document.getElementById('edit-deb-concepto').value.trim();
+      const nextMonto = Math.max(0.01, parseFloat(document.getElementById('edit-deb-monto').value) || Number(mov.monto) || 0);
+      const nextFecha = document.getElementById('edit-deb-fecha').value || mov.fecha;
+      const nextHormiga = Boolean(document.getElementById('edit-deb-hormiga')?.checked);
+
+      const deltaMonto = nextMonto - (Number(mov.monto) || 0);
+      const targetAcc = deb.cuentas.find(a => a.nombre === mov.cuentaNombre) || deb.cuentas[0];
+      if (targetAcc && deltaMonto !== 0) {
+        const sign = mov.tipo === 'abono' ? 1 : -1;
+        targetAcc.saldo = Math.max(0, Number(((Number(targetAcc.saldo) || 0) + sign * deltaMonto).toFixed(2)));
+        deb.saldo = Number(deb.cuentas.reduce((sum, a) => sum + (Number(a.saldo) || 0), 0).toFixed(2));
+      }
+
+      mov.concepto = nextConcepto;
+      mov.monto = nextMonto;
+      mov.fecha = nextFecha;
+      mov.esHormiga = nextHormiga;
+      mov.saldoRestante = deb.saldo;
+
+      state.data.debito = deb;
+      saveState();
+      closeModal();
+      render();
+      showToast('Movimiento actualizado', 'success');
     }
 
     function changeSelectedMonth(ym) {
@@ -3985,6 +4266,7 @@
       const tarjetaNombre = document.getElementById('compra-tarjeta').value;
       const monto = parseFloat(document.getElementById('compra-monto').value);
       const concepto = document.getElementById('compra-concepto').value.trim();
+      const esHormiga = document.getElementById('compra-hormiga')?.value === 'true';
 
       if (isNaN(monto) || monto <= 0) return;
 
@@ -3994,7 +4276,8 @@
         fecha: toISODateLocal(getTodayDate()),
         tarjetaNombre,
         concepto,
-        monto
+        monto,
+        esHormiga
       });
 
       const linkedCard = state.data.tarjetas.find(c => c.nombre === tarjetaNombre);
@@ -4006,6 +4289,62 @@
       saveState();
       render();
       showToast('Compra agregada al saldo del mes y disponible actualizado', 'success');
+    }
+
+    function openEditMonthlyPurchaseModal(id) {
+      const cmp = state.data.comprasMensuales.find(c => c.id === id);
+      if (!cmp) return;
+
+      openModal(`
+        <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="text-base font-bold text-slate-900">Editar compra del mes</h3>
+          <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">✕</button>
+        </div>
+        <form onsubmit="saveEditMonthlyPurchaseForm(event, '${cmp.id}')" class="p-5 space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Concepto</label>
+            <input id="edit-cmp-concepto" type="text" value="${escapeHTML(cmp.concepto || '')}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Monto ($)</label>
+            <input id="edit-cmp-monto" type="number" step="0.01" min="0.01" required value="${Number(cmp.monto) || 0}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900" />
+          </div>
+          <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 pt-1">
+            <input id="edit-cmp-hormiga" type="checkbox" ${cmp.esHormiga ? 'checked' : ''} class="rounded border-slate-300 text-amber-600" />
+            <span>🐜 Marcar como gasto hormiga</span>
+          </label>
+          <div class="pt-2 flex gap-2">
+            <button type="button" onclick="closeModal()" class="flex-1 py-3 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold">Cancelar</button>
+            <button type="submit" class="flex-1 py-3 rounded-xl bg-indigo-600 text-white text-sm font-bold">Guardar</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveEditMonthlyPurchaseForm(e, id) {
+      e.preventDefault();
+      const cmp = state.data.comprasMensuales.find(c => c.id === id);
+      if (!cmp) return;
+
+      const nextConcepto = document.getElementById('edit-cmp-concepto').value.trim();
+      const nextMonto = Math.max(0.01, parseFloat(document.getElementById('edit-cmp-monto').value) || Number(cmp.monto) || 0);
+      const nextHormiga = Boolean(document.getElementById('edit-cmp-hormiga')?.checked);
+
+      const deltaMonto = nextMonto - (Number(cmp.monto) || 0);
+      const linkedCard = state.data.tarjetas.find(c => c.nombre === cmp.tarjetaNombre);
+      if (linkedCard && deltaMonto !== 0) {
+        adjustCardAvailableCredit(linkedCard.id, -deltaMonto);
+      }
+
+      cmp.concepto = nextConcepto;
+      cmp.monto = nextMonto;
+      cmp.esHormiga = nextHormiga;
+
+      syncCardsDebtFromActivity();
+      saveState();
+      closeModal();
+      render();
+      showToast('Compra actualizada', 'success');
     }
 
     function deleteMonthlyPurchase(id) {
