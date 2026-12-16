@@ -913,7 +913,7 @@
 - según su fecha y el día de corte de la tarjeta: si la compra se hace después
 - de la fecha de corte, se carga directamente al siguiente mes.
      */
-    function resolveTargetMonthForCardPurchase(isoDate, tarjetaNombre, fallbackMonth = getCurrentYearMonth()) {
+    function getCardCycleInfo(isoDate, tarjetaNombre, fallbackMonth = getCurrentYearMonth()) {
       const parsed = parseISODateLocal(isoDate);
       const baseYear = parsed ? parsed.getFullYear() : parseInt((fallbackMonth || getCurrentYearMonth()).split('-')[0], 10);
       const baseMonthIndex = parsed ? parsed.getMonth() : (parseInt((fallbackMonth || getCurrentYearMonth()).split('-')[1], 10) - 1);
@@ -924,13 +924,49 @@
         const corte = Math.min(31, Math.max(1, parseInt(card.diaCorte, 10) || 1));
         const daysInMonth = new Date(baseYear, baseMonthIndex + 1, 0).getDate();
         const effectiveCorte = Math.min(corte, daysInMonth);
-        if (day > effectiveCorte) {
-          const nextCycle = new Date(baseYear, baseMonthIndex + 1, 1);
-          return `${nextCycle.getFullYear()}-${String(nextCycle.getMonth() + 1).padStart(2, '0')}`;
+        const targetCycleDate = day > effectiveCorte
+          ? new Date(baseYear, baseMonthIndex + 1, 1)
+          : new Date(baseYear, baseMonthIndex, 1);
+        const ym = `${targetCycleDate.getFullYear()}-${String(targetCycleDate.getMonth() + 1).padStart(2, '0')}`;
+
+        // Calcular fecha límite de pago estimada si se indica número de días o día del mes
+        let pagoLabel = card.fechaLimitePago ? `Pago: ${card.fechaLimitePago}` : '';
+        const matchDias = (card.fechaLimitePago || '').match(/(\d+)\s*d[ií]as/i);
+        const matchDiaMes = (card.fechaLimitePago || '').match(/d[ií]a\s*(\d{1,2})/i);
+        const cutDateObj = new Date(
+          targetCycleDate.getFullYear(),
+          targetCycleDate.getMonth(),
+          Math.min(corte, new Date(targetCycleDate.getFullYear(), targetCycleDate.getMonth() + 1, 0).getDate())
+        );
+
+        if (matchDias) {
+          const diasPlazo = parseInt(matchDias[1], 10);
+          const dueDate = new Date(cutDateObj.getFullYear(), cutDateObj.getMonth(), cutDateObj.getDate() + diasPlazo);
+          pagoLabel = `Paga el ${formatShortDateES(toISODateLocal(dueDate))}`;
+        } else if (matchDiaMes) {
+          const diaPago = Math.min(31, Math.max(1, parseInt(matchDiaMes[1], 10)));
+          const nextM = new Date(cutDateObj.getFullYear(), cutDateObj.getMonth() + 1, 1);
+          const maxD = new Date(nextM.getFullYear(), nextM.getMonth() + 1, 0).getDate();
+          const dueDate = new Date(nextM.getFullYear(), nextM.getMonth(), Math.min(diaPago, maxD));
+          pagoLabel = `Paga el ${formatShortDateES(toISODateLocal(dueDate))}`;
         }
+
+        return {
+          ym,
+          corte: effectiveCorte,
+          pagoLabel
+        };
       }
 
-      return `${baseYear}-${String(baseMonthIndex + 1).padStart(2, '0')}`;
+      return {
+        ym: `${baseYear}-${String(baseMonthIndex + 1).padStart(2, '0')}`,
+        corte: null,
+        pagoLabel: ''
+      };
+    }
+
+    function resolveTargetMonthForCardPurchase(isoDate, tarjetaNombre, fallbackMonth = getCurrentYearMonth()) {
+      return getCardCycleInfo(isoDate, tarjetaNombre, fallbackMonth).ym;
     }
 
     function getEditIconHTML() {
@@ -3759,7 +3795,14 @@
                             <p class="text-xs sm:text-sm font-semibold text-slate-800 truncate">
                               ${c.esHormiga ? '🐜 ' : ''}${escapeHTML(c.concepto || 'Compra del mes')}
                             </p>
-                            <p class="text-[11px] text-slate-500">${escapeHTML(c.tarjetaNombre || 'General')}${c.fecha ? ` · ${formatShortDateES(c.fecha)}` : ''}</p>
+                            <p class="text-[11px] text-slate-500">
+                              ${escapeHTML(c.tarjetaNombre || 'General')}
+                              ${c.fecha ? ` · Compra: ${formatShortDateES(c.fecha)}` : ''}
+                              ${(() => {
+                                const info = getCardCycleInfo(c.fecha, c.tarjetaNombre, c.mes);
+                                return info.pagoLabel ? ` · <strong class="text-indigo-700">${escapeHTML(info.pagoLabel)}</strong>` : '';
+                              })()}
+                            </p>
                           </div>
                           <div class="flex items-center gap-1.5 shrink-0">
                             <span class="text-xs sm:text-sm font-bold text-slate-900">${formatMoney(c.monto)}</span>
@@ -4469,11 +4512,12 @@
       syncCardsDebtFromActivity();
       saveState();
       render();
-      const movedNextMonth = targetMonth !== (state.selectedMonth || getCurrentYearMonth());
+      const cycleInfo = getCardCycleInfo(fechaCompra, tarjetaNombre, state.selectedMonth || getCurrentYearMonth());
+      const movedNextMonth = cycleInfo.ym !== (state.selectedMonth || getCurrentYearMonth());
       showToast(
         movedNextMonth
-          ? `Compra posterior al corte: cargada a ${formatYearMonthES(targetMonth)}`
-          : 'Compra agregada al saldo del mes y disponible actualizado',
+          ? `Pasó del corte (día ${cycleInfo.corte}): cargada a ${formatYearMonthES(cycleInfo.ym)}${cycleInfo.pagoLabel ? ` · ${cycleInfo.pagoLabel}` : ''}`
+          : `Compra agregada a ${formatYearMonthES(cycleInfo.ym)}${cycleInfo.pagoLabel ? ` · ${cycleInfo.pagoLabel}` : ''}`,
         'success'
       );
     }
