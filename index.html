@@ -109,13 +109,11 @@
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
-          <!-- Indicador discreto de guardado automático -->
           <span id="save-badge" class="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-1 rounded-full">
             <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
             Guardado
           </span>
 
-          <!-- Botón de Respaldo / Ajustes -->
           <button
             type="button"
             onclick="openBackupModal()"
@@ -131,10 +129,8 @@
       </div>
     </header>
 
-    <!-- Área de contenido dinámico según la pestaña activa -->
     <main id="main-content" class="flex-1 px-4 pt-4 main-scroll-pad space-y-5"></main>
 
-    <!-- Barra de navegación inferior fija estilo aplicación nativa iOS -->
     <nav aria-label="Navegación principal" class="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-lg border-t border-slate-200/80 safe-bottom-nav">
       <div class="max-w-2xl mx-auto grid grid-cols-5 px-1 pt-1.5">
         <button type="button" data-tab="inicio" onclick="switchTab('inicio')" class="nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-slate-500 transition active:scale-95">
@@ -177,29 +173,17 @@
       </div>
     </nav>
 
-    <!-- Notificación flotante tipo Toast (reemplaza alert() de forma limpia y no bloqueante) -->
     <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
 
-    <!-- Contenedor de Modales -->
     <div id="modal-backdrop" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="handleBackdropClick(event)">
-      <div id="modal-panel" class="w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[90vh] flex flex-col animate-modal overflow-hidden">
-        <!-- Contenido inyectado dinámicamente -->
-      </div>
+      <div id="modal-panel" class="w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[90vh] flex flex-col animate-modal overflow-hidden"></div>
     </div>
 
   </div>
 
   <script>
-    /**
-     * ============================================================================
-     * HOGAR & TARJETAS — Aplicación de Recordatorios y Control Doméstico
-     * Persistencia automática en localStorage + Respaldo JSON
-     * ============================================================================
-     */
-
     const STORAGE_KEY = 'hogar_tarjetas_app_v1';
 
-    // Paleta de colores predefinidos para tarjetas de crédito (con contraste legible)
     const CARD_COLOR_PRESETS = [
       { name: 'Índigo Profundo', hex: '#4f46e5' },
       { name: 'Obsidiana', hex: '#1e293b' },
@@ -211,7 +195,6 @@
       { name: 'Rosa Neón', hex: '#db2777' }
     ];
 
-    // Colores estilo apps para suscripciones activas
     const SUB_COLOR_PRESETS = [
       { name: 'Rojo App', hex: '#ef4444' },
       { name: 'Esmeralda App', hex: '#10b981' },
@@ -223,31 +206,23 @@
       { name: 'Violeta App', hex: '#8b5cf6' }
     ];
 
-    // Estado global de la aplicación
     let state = {
       activeTab: 'inicio',
-      tareasFilter: 'pendientes', // 'todas' | 'pendientes' | 'cumplidas'
-      tareasLocationFilter: 'todas', // filtro por locación de la casa
-      tareasPriorityFilter: 'todas', // 'todas' | 'alta' | 'media' | 'baja'
-      mandadoSubTab: 'falta',     // 'falta' | 'inventario'
-      mandadoLugarFilter: 'todos', // filtro por lugar de compra
-      inventarioAreaFilter: 'todas', // filtro por área de la casa en inventario
-      selectedMonth: '2026-12', // sincronizado al iniciar con getCurrentYearMonth()
-      showMonthMovements: false, // ocultar movimientos del mes hasta pulsar el botón
-      lastSavedAt: null,
+      tareasFilter: 'pendientes',
+      tareasLocationFilter: 'todas',
+      tareasUrgencyOpen: { alta: true, media: true, baja: true },
+      mandadoSubTab: 'falta',
+      mandadoLugarFilter: 'todos',
+      inventarioAreaFilter: 'todas',
       showAddTareaForm: false,
       showAddEventoForm: false,
       showAddMandadoForm: false,
       showAddInventarioForm: false,
       showAddReciboForm: false,
-      showDebitoMovForm: false,
-      recibosSectionOpen: true,
-      suscripcionesSectionOpen: true,
       expandedReciboIds: {},
-      expandedSuscripcionIds: {},
-      expandedCardIds: {},
-      expandedMonthBreakdown: null,
-      // Estado de acordeones desplegables en Inicio
+      selectedMonth: getCurrentYearMonth(),
+      showMonthMovements: false,
+      lastSavedAt: null,
       inicioOpen: {
         recibos: true,
         eventos: true,
@@ -257,14 +232,13 @@
         mandado: false,
         deudas: false
       },
-      // Estado de acordeones desplegables en Tarjetas
       tarjetasOpen: {
+        egresosMes: true,
         credito: true,
         debito: true,
         saldoMes: true,
-        deudasMeses: true,
-        egresosMes: true,
-        hormiga: true
+        hormiga: true,
+        deudasMeses: true
       },
       data: {
         tareas: [],
@@ -287,13 +261,6 @@
       }
     };
 
-    // --------------------------------------------------------------------------
-    // UTILIDADES DE FECHA Y FORMATO
-    // --------------------------------------------------------------------------
-
-    /**
-     * Formatea el intervalo de días de uso (de qué día a qué día del mes) de una tarjeta
-     */
     function formatUsageInterval(card) {
       const ini = Math.min(31, Math.max(1, parseInt(card?.usoDiaInicio, 10) || 1));
       const fin = Math.min(31, Math.max(1, parseInt(card?.usoDiaFin, 10) || 31));
@@ -303,9 +270,6 @@
       return ini <= fin ? `Del día ${ini} al día ${fin}` : `Del día ${ini} al ${fin} (fin/inicio de mes)`;
     }
 
-    /**
-     * Indica si el día actual está dentro del rango de días de uso de la tarjeta
-     */
     function isDayInCardUsageInterval(card, currentDay) {
       if (card?.usoDiaInicio === undefined && card?.usoDiaFin === undefined) return true;
       const ini = Math.min(31, Math.max(1, parseInt(card.usoDiaInicio, 10) || 1));
@@ -316,9 +280,6 @@
       return currentDay >= ini || currentDay <= fin;
     }
 
-    /**
-     * Suma automáticamente las compras del mes y las deudas a meses activas al saldo deudor de la tarjeta
-     */
     function syncCardsDebtFromActivity() {
       const currentYM = getCurrentYearMonth();
       state.data.tarjetas.forEach(card => {
@@ -344,9 +305,6 @@
       });
     }
 
-    /**
-     * Ajusta el crédito disponible de una tarjeta vinculada al realizar compras o pagos
-     */
     function adjustCardAvailableCredit(cardId, deltaAvailable) {
       if (!cardId || !deltaAvailable) return;
       const card = state.data.tarjetas.find(c => c.id === cardId);
@@ -355,9 +313,6 @@
       syncCardsDebtFromActivity();
     }
 
-    /**
-     * Determina si un recibo aplica en un mes dado ('YYYY-MM'); recibos de luz son bimestrales
-     */
     function doesReceiptApplyToMonth(recibo, ym) {
       if (!recibo || recibo.excluidoMes) return false;
       const monto = Number(recibo.monto) || 0;
@@ -377,9 +332,6 @@
       return targetIndex >= arrivalIndex;
     }
 
-    /**
-     * Calcula el desglose completo de egresos/gastos de un mes ('YYYY-MM'), comparativa con mes anterior y por semana
-     */
     function getMonthlySpendingSummary(ym = getCurrentYearMonth(), today = getTodayDate()) {
       const monthCompras = state.data.comprasMensuales.filter(c => c.mes === ym);
       const comprasTarjeta = monthCompras.reduce((s, c) => s + (Number(c.monto) || 0), 0);
@@ -468,9 +420,6 @@
       };
     }
 
-    /**
-     * Carga datos desde localStorage; si no existen o están vacíos, carga datos de ejemplo útiles
-     */
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -478,28 +427,31 @@
           const parsed = JSON.parse(raw);
           const existingDebito = parsed.debito && typeof parsed.debito === 'object' ? parsed.debito : {};
           state.data = {
-            tareas: Array.isArray(parsed.tareas) ? parsed.tareas.filter(Boolean).map(t => ({
+            tareas: Array.isArray(parsed.tareas) ? parsed.tareas.map(t => ({
               ...t,
               repetibilidad: t.repetibilidad || 'ninguna',
-              espacio: t.espacio || 'General'
+              espacio: t.espacio || 'General',
+              progreso: Number(t.progreso ?? (t.completada ? 100 : 0)) || 0,
+              fechaLimite: t.fechaLimite || ''
             })) : [],
-            eventos: Array.isArray(parsed.eventos) ? parsed.eventos.filter(Boolean) : [],
-            mandado: Array.isArray(parsed.mandado) ? parsed.mandado.filter(Boolean).map(m => ({
+            eventos: Array.isArray(parsed.eventos) ? parsed.eventos : [],
+            mandado: Array.isArray(parsed.mandado) ? parsed.mandado.map(m => ({
               ...m,
-              lugar: m.lugar || 'Walmart',
+              lugar: (m.lugar || 'Walmart') === "Sam's" ? 'Sams' : (m.lugar || 'Walmart'),
               opcionesCompra: Array.isArray(m.opcionesCompra) ? m.opcionesCompra : []
             })) : [],
-            inventario: Array.isArray(parsed.inventario) ? parsed.inventario.filter(Boolean).map(inv => ({
-              ...inv,
-              estado: inv.estado === 'Por terminarse' ? 'Queda poco' : (inv.estado || 'Suficiente')
+            inventario: Array.isArray(parsed.inventario) ? parsed.inventario.map(i => ({
+              ...i,
+              estado: i.estado === 'Por terminarse' ? 'Queda poco' : (i.estado || 'Suficiente'),
+              ubicacion: i.ubicacion || 'General'
             })) : [],
-            recibos: Array.isArray(parsed.recibos) ? parsed.recibos.filter(Boolean).map(r => ({
+            recibos: Array.isArray(parsed.recibos) ? parsed.recibos.map(r => ({
               ...r,
               domiciliado: Boolean(r.domiciliado),
               tarjetaDomiciliada: r.tarjetaDomiciliada || ''
             })) : [],
-            suscripciones: Array.isArray(parsed.suscripciones) ? parsed.suscripciones.filter(Boolean) : [],
-            tarjetas: Array.isArray(parsed.tarjetas) ? parsed.tarjetas.filter(Boolean).map(c => {
+            suscripciones: Array.isArray(parsed.suscripciones) ? parsed.suscripciones : [],
+            tarjetas: Array.isArray(parsed.tarjetas) ? parsed.tarjetas.map(c => {
               const limiteNum = c.limite !== undefined && c.limite !== null && c.limite !== '' ? Number(c.limite) : null;
               const saldoNum = c.saldo !== undefined && c.saldo !== null && c.saldo !== '' ? Number(c.saldo) : 0;
               const disponibleNum = c.creditoDisponible !== undefined && c.creditoDisponible !== null && c.creditoDisponible !== ''
@@ -517,17 +469,14 @@
               };
             }) : [],
             debito: normalizeDebitoAndCash(existingDebito),
-            deudasMeses: Array.isArray(parsed.deudasMeses) ? parsed.deudasMeses.filter(Boolean) : [],
-            comprasMensuales: Array.isArray(parsed.comprasMensuales) ? parsed.comprasMensuales.filter(Boolean) : []
+            deudasMeses: Array.isArray(parsed.deudasMeses) ? parsed.deudasMeses : [],
+            comprasMensuales: Array.isArray(parsed.comprasMensuales) ? parsed.comprasMensuales : []
           };
           if (parsed.selectedMonth) {
             state.selectedMonth = parsed.selectedMonth;
           }
           if (parsed.inicioOpen && typeof parsed.inicioOpen === 'object') {
             state.inicioOpen = { ...state.inicioOpen, ...parsed.inicioOpen };
-            if (typeof state.inicioOpen.eventos !== 'boolean') {
-              state.inicioOpen.eventos = true;
-            }
           }
           if (parsed.tarjetasOpen && typeof parsed.tarjetasOpen === 'object') {
             state.tarjetasOpen = { ...state.tarjetasOpen, ...parsed.tarjetasOpen };
@@ -542,9 +491,6 @@
       seedSampleData(false);
     }
 
-    /**
-     * Crea datos de ejemplo realistas y adaptados a la fecha actual
-     */
     function seedSampleData(notify = true) {
       const today = getTodayDate();
       const arrivalRecent = new Date(today);
@@ -568,9 +514,9 @@
             titulo: 'Lavar ropa blanca y tender',
             espacio: 'Lavandería',
             prioridad: 'alta',
+            fechaLimite: toISODateLocal(today),
+            progreso: 40,
             repetibilidad: 'semanal',
-            progreso: 35,
-            fechaLimite: '',
             completada: false,
             nota: 'Revisar etiquetas antes de centrifugar',
             creadaEn: toISODateLocal(today)
@@ -580,9 +526,9 @@
             titulo: 'Limpiar refrigerador y revisar caducidades',
             espacio: 'Cocina',
             prioridad: 'media',
-            repetibilidad: 'ninguna',
-            progreso: 0,
             fechaLimite: '',
+            progreso: 0,
+            repetibilidad: 'ninguna',
             completada: false,
             nota: '',
             creadaEn: toISODateLocal(today)
@@ -592,9 +538,9 @@
             titulo: 'Sacar basura orgánica',
             espacio: 'Patio',
             prioridad: 'alta',
-            repetibilidad: 'diaria',
-            progreso: 100,
             fechaLimite: '',
+            progreso: 100,
+            repetibilidad: 'diaria',
             completada: true,
             nota: '',
             creadaEn: toISODateLocal(today)
@@ -603,17 +549,13 @@
         eventos: [
           {
             id: generateId('evt'),
-            tipo: 'dia',
-            titulo: 'Recordar revisar correo y confirmar citas del día',
-            fecha: toISODateLocal(today),
-            nota: 'Nota del día'
+            titulo: 'Revisar correo y confirmar pendientes del día',
+            nota: 'Nota rápida'
           },
           {
             id: generateId('evt'),
-            tipo: 'especial',
-            titulo: 'Aniversario / Evento especial familiar',
-            fecha: toISODateLocal(arrivalUpcoming),
-            nota: 'Preparar detalle con anticipación'
+            titulo: 'Anotar compras o avisos importantes',
+            nota: 'Recordatorio en nota'
           }
         ],
         mandado: [
@@ -668,6 +610,7 @@
             nombre: 'Música en Streaming',
             monto: 129,
             fechaCobro: toISODateLocal(subDate),
+            tarjetaVinculada: 'Tarjeta Azul Principal',
             color: '#10b981',
             nota: 'Plan familiar'
           },
@@ -676,6 +619,7 @@
             nombre: 'Nube / Almacenamiento',
             monto: 49,
             fechaCobro: toISODateLocal(today),
+            tarjetaVinculada: '',
             color: '#6366f1',
             nota: 'Respaldo fotos'
           }
@@ -740,6 +684,7 @@
               monto: 10000,
               concepto: 'Depósito inicial / quincena',
               fecha: toISODateLocal(today),
+              esHormiga: false,
               saldoRestante: 10000
             },
             {
@@ -748,6 +693,7 @@
               monto: 1550,
               concepto: 'Supermercado y verdura',
               fecha: toISODateLocal(today),
+              esHormiga: false,
               saldoRestante: 8450
             }
           ]
@@ -778,16 +724,20 @@
           {
             id: generateId('cmp'),
             mes: currentYM,
+            fecha: toISODateLocal(today),
             tarjetaNombre: 'Tarjeta Azul Principal',
             concepto: 'Supermercado quincenal',
-            monto: 1650
+            monto: 1650,
+            esHormiga: false
           },
           {
             id: generateId('cmp'),
             mes: currentYM,
+            fecha: toISODateLocal(today),
             tarjetaNombre: 'Tarjeta Negra Compras',
             concepto: 'Farmacia y botiquín',
-            monto: 420
+            monto: 420,
+            esHormiga: false
           }
         ]
       };
@@ -1092,15 +1042,12 @@
       const urgentTasks = pendingTasks.filter(t => getEffectiveTaskPriority(t, today) === 'alta' || Boolean(getTaskDeadlineAlert(t, today)));
       const pendingMandado = state.data.mandado.filter(m => !m.comprado);
       const allEvents = Array.isArray(state.data.eventos) ? state.data.eventos : [];
-      const todayISO = toISODateLocal(today);
-      const dayReminders = allEvents.filter(e => e.tipo === 'dia' || e.fecha === todayISO);
-      const specialEvents = allEvents.filter(e => e.tipo === 'especial' && e.fecha !== todayISO);
 
       const recibosCollapsedSummary = activeReceipts.length > 0
         ? `${activeReceipts.length} ${activeReceipts.length === 1 ? 'recibo por pagar hoy' : 'recibos por pagar hoy'}`
         : 'Sin recibos pendientes hoy';
 
-      const eventosCollapsedSummary = `${dayReminders.length} del día · ${specialEvents.length} eventos especiales`;
+      const eventosCollapsedSummary = `${allEvents.length} ${allEvents.length === 1 ? 'nota guardada' : 'notas guardadas'}`;
 
       const tarjetaCollapsedSummary = cardRec.bestCard
         ? `Sugerida: ${cardRec.bestCard.card.nombre} (Corte día ${cardRec.bestCard.corte})${cardRec.hasDebitoSaldo ? ` · Débito: ${formatMoney(cardRec.debitoSaldo)}` : ''}`
@@ -1202,7 +1149,7 @@
                 </div>
                 ${!state.inicioOpen.eventos
                   ? `<p class="text-xs font-medium text-slate-600 truncate mt-0.5">${escapeHTML(eventosCollapsedSummary)}</p>`
-                  : `<p class="text-[11px] text-slate-500">Recordatorios del día y fechas especiales</p>`
+                  : `<p class="text-[11px] text-slate-500">Notas rápidas y recordatorios</p>`
                 }
               </div>
               ${getMinimizeIconHTML(state.inicioOpen.eventos)}
@@ -1211,7 +1158,7 @@
               type="button"
               onclick="openEventoModal()"
               class="px-2.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 active:scale-95 text-white text-xs font-bold transition shrink-0">
-              + Evento
+              + Nota
             </button>
             ${getArrowNavButtonHTML('tareas')}
           </div>
@@ -1219,26 +1166,17 @@
           ${state.inicioOpen.eventos ? `
             <div class="mt-3 space-y-2">
               ${allEvents.length === 0 ? `
-                <p class="text-xs text-slate-500 bg-slate-50 rounded-2xl p-3">Sin eventos especiales ni recordatorios del día aún.</p>
+                <p class="text-xs text-slate-500 bg-slate-50 rounded-2xl p-3">Sin notas de recordatorio aún.</p>
               ` : `
                 <div class="space-y-2">
-                  ${allEvents.slice(0, 5).map(ev => {
-                    const isSpecial = ev.tipo === 'especial';
-                    return `
-                      <div class="rounded-2xl p-3 border ${isSpecial ? 'bg-purple-50/70 border-purple-200/80' : 'bg-amber-50/70 border-amber-200/80'} flex items-start justify-between gap-2">
-                        <div class="min-w-0">
-                          <div class="flex items-center gap-1.5 flex-wrap">
-                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isSpecial ? 'bg-purple-100 text-purple-800' : 'bg-amber-100 text-amber-900'}">
-                              ${isSpecial ? 'Evento especial' : 'Recordar hoy'}
-                            </span>
-                            ${ev.fecha ? `<span class="text-[11px] font-semibold text-slate-600">${formatShortDateES(ev.fecha)}</span>` : ''}
-                          </div>
-                          <p class="text-xs sm:text-sm font-bold text-slate-900 mt-1">${escapeHTML(ev.titulo)}</p>
-                          ${ev.nota ? `<p class="text-[11px] text-slate-600 mt-0.5">${escapeHTML(ev.nota)}</p>` : ''}
-                        </div>
+                  ${allEvents.slice(0, 5).map(ev => `
+                    <div class="rounded-2xl p-3 border bg-amber-50/70 border-amber-200/80 flex items-start justify-between gap-2">
+                      <div class="min-w-0">
+                        <p class="text-xs sm:text-sm font-bold text-slate-900">${escapeHTML(ev.titulo)}</p>
+                        ${ev.nota ? `<p class="text-[11px] text-slate-600 mt-0.5">${escapeHTML(ev.nota)}</p>` : ''}
                       </div>
-                    `;
-                  }).join('')}
+                    </div>
+                  `).join('')}
                 </div>
               `}
             </div>
@@ -1404,6 +1342,78 @@
     // 2. VISTA TAREAS DE CASA + EVENTOS ESPECIALES Y DEL DÍA
     // --------------------------------------------------------------------------
 
+    function toggleTareasUrgencyGroup(level) {
+      if (!state.tareasUrgencyOpen || !(level in state.tareasUrgencyOpen)) return;
+      state.tareasUrgencyOpen[level] = !state.tareasUrgencyOpen[level];
+      render();
+    }
+
+    function renderTareaCardHTML(t, today, priorityBadge, repeatLabel) {
+      const rep = t.repetibilidad || 'ninguna';
+      const effPrio = getEffectiveTaskPriority(t, today);
+      const dlAlert = getTaskDeadlineAlert(t, today);
+      const pct = Math.max(0, Math.min(100, Number(t.progreso ?? (t.completada ? 100 : 0)) || 0));
+
+      return `
+        <div class="bg-white rounded-2xl p-3.5 shadow-soft border border-slate-200/70 space-y-2 transition ${t.completada ? 'opacity-75' : ''}">
+          <div class="flex items-start justify-between gap-2.5">
+            <button
+              type="button"
+              onclick="toggleTarea('${t.id}')"
+              aria-label="Cambiar estado de tarea"
+              class="mt-0.5 w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition active:scale-90 ${t.completada ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 hover:border-indigo-500'}">
+              ${t.completada ? `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>` : ''}
+            </button>
+
+            <div class="flex-1 min-w-0" onclick="toggleTarea('${t.id}')">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <p class="text-sm font-semibold ${t.completada ? 'line-through text-slate-400' : 'text-slate-900'}">
+                  ${escapeHTML(t.titulo)}
+                </p>
+                ${!t.completada ? priorityBadge(effPrio) : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Cumplida</span>`}
+                ${dlAlert ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">${escapeHTML(dlAlert)}</span>` : ''}
+                ${rep !== 'ninguna' ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800">↻ ${repeatLabel(rep)}</span>` : ''}
+              </div>
+              <div class="flex items-center gap-2 flex-wrap mt-1">
+                ${t.espacio ? `<span class="text-[11px] font-medium text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md">${escapeHTML(t.espacio)}</span>` : ''}
+                ${t.fechaLimite ? `<span class="text-[11px] text-slate-500">Meta: ${formatShortDateES(t.fechaLimite)}</span>` : ''}
+                ${t.nota ? `<span class="text-xs text-slate-500">${escapeHTML(t.nota)}</span>` : ''}
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onclick="openEditTareaModal('${t.id}')"
+                aria-label="Editar tarea"
+                class="p-2 rounded-xl text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition">
+                ${getEditIconHTML()}
+              </button>
+              <button
+                type="button"
+                onclick="deleteTarea('${t.id}')"
+                aria-label="Eliminar tarea"
+                class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-[11px] text-slate-500">
+              <span>Progreso</span>
+              <span class="font-bold text-slate-700">${pct}%</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+              <div class="h-full transition-all ${getProgressBarColorClass(pct)}" style="width:${pct}%;"></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     function renderTareasTab() {
       const today = getTodayDate();
       const tareas = state.data.tareas;
@@ -1414,17 +1424,31 @@
       const customLocations = tareas.map(t => (t.espacio || '').trim()).filter(Boolean);
       const allLocations = Array.from(new Set([...defaultLocations, ...customLocations]));
 
-      const filtered = tareas.filter(t => {
-        const matchEstado = state.tareasFilter === 'pendientes'
-          ? !t.completada
-          : state.tareasFilter === 'cumplidas'
-            ? t.completada
-            : true;
-        const matchLoc = state.tareasLocationFilter === 'todas'
-          ? true
-          : (t.espacio || 'General').trim().toLowerCase() === state.tareasLocationFilter.toLowerCase();
-        return matchEstado && matchLoc;
-      });
+      const urgencyRank = { alta: 3, media: 2, baja: 1 };
+      const getDueSortValue = (t) => {
+        if (!t.fechaLimite) return Number.POSITIVE_INFINITY;
+        const parsed = parseISODateLocal(t.fechaLimite);
+        return parsed ? parsed.getTime() : Number.POSITIVE_INFINITY;
+      };
+
+      const filtered = tareas
+        .filter(t => {
+          const matchEstado = state.tareasFilter === 'pendientes'
+            ? !t.completada
+            : state.tareasFilter === 'cumplidas'
+              ? t.completada
+              : true;
+          const matchLoc = state.tareasLocationFilter === 'todas'
+            ? true
+            : (t.espacio || 'General').trim().toLowerCase() === state.tareasLocationFilter.toLowerCase();
+          return matchEstado && matchLoc;
+        })
+        .sort((a, b) => {
+          const rankA = urgencyRank[getEffectiveTaskPriority(a, today)] || 2;
+          const rankB = urgencyRank[getEffectiveTaskPriority(b, today)] || 2;
+          if (rankB !== rankA) return rankB - rankA;
+          return getDueSortValue(a) - getDueSortValue(b);
+        });
 
       const priorityBadge = (prio) => {
         if (prio === 'alta') return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">Alta</span>`;
@@ -1438,6 +1462,27 @@
         if (rep === 'mensual') return 'Mensual';
         return 'Sin repetir';
       };
+
+      const groupedByUrgency = [
+        {
+          key: 'alta',
+          title: 'Urgencia Alta',
+          badgeClass: 'bg-rose-100 text-rose-700',
+          items: filtered.filter(t => getEffectiveTaskPriority(t, today) === 'alta')
+        },
+        {
+          key: 'media',
+          title: 'Urgencia Media',
+          badgeClass: 'bg-amber-100 text-amber-800',
+          items: filtered.filter(t => getEffectiveTaskPriority(t, today) === 'media')
+        },
+        {
+          key: 'baja',
+          title: 'Urgencia Baja',
+          badgeClass: 'bg-slate-100 text-slate-700',
+          items: filtered.filter(t => getEffectiveTaskPriority(t, today) === 'baja')
+        }
+      ];
 
       return `
         <section class="bg-white rounded-3xl p-4 shadow-soft border border-slate-200/70">
@@ -1625,36 +1670,45 @@
                           ${t.nota ? `<span class="text-xs text-slate-500">${escapeHTML(t.nota)}</span>` : ''}
                         </div>
                       </div>
-
-                      <div class="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          onclick="openEditTareaModal('${t.id}')"
-                          aria-label="Editar tarea"
-                          class="p-2 rounded-xl text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition">
-                          ${getEditIconHTML()}
-                        </button>
-                        <button
-                          type="button"
-                          onclick="deleteTarea('${t.id}')"
-                          aria-label="Eliminar tarea"
-                          class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
-                          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
-                          </svg>
-                        </button>
-                      </div>
                     </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </section>
 
-                    <div class="space-y-1">
-                      <div class="flex items-center justify-between text-[11px] text-slate-500">
-                        <span>Progreso</span>
-                        <span class="font-bold text-slate-700">${pct}%</span>
+        <!-- Lista de tareas agrupada por urgencia (mayor a menor) y minimizable en 3 secciones -->
+        <section class="space-y-3">
+          ${filtered.length === 0 ? `
+            <div class="bg-white rounded-3xl p-6 text-center border border-slate-200/70">
+              <p class="text-sm font-medium text-slate-500">No hay tareas en esta vista.</p>
+            </div>
+          ` : `
+            <div class="space-y-3">
+              ${groupedByUrgency.map(group => {
+                const isOpen = state.tareasUrgencyOpen?.[group.key] !== false;
+                return `
+                  <div class="bg-white rounded-3xl p-3.5 sm:p-4 shadow-soft border border-slate-200/70 space-y-2.5">
+                    <button
+                      type="button"
+                      onclick="toggleTareasUrgencyGroup('${group.key}')"
+                      class="w-full flex items-center justify-between gap-2 text-left">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full ${group.badgeClass}">${escapeHTML(group.title)}</span>
+                        <span class="text-xs font-semibold text-slate-500">(${group.items.length})</span>
                       </div>
-                      <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-                        <div class="h-full transition-all ${getProgressBarColorClass(pct)}" style="width:${pct}%;"></div>
+                      ${getMinimizeIconHTML(isOpen)}
+                    </button>
+
+                    ${isOpen ? `
+                      <div class="space-y-2.5 pt-1">
+                        ${group.items.length === 0
+                          ? `<p class="text-xs text-slate-400 px-1 py-1">Sin tareas en ${escapeHTML(group.title.toLowerCase())}.</p>`
+                          : group.items.map(t => renderTareaCardHTML(t, today, priorityBadge, repeatLabel)).join('')
+                        }
                       </div>
-                    </div>
+                    ` : ''}
                   </div>
                 `;
               }).join('')}
@@ -1667,16 +1721,15 @@
       `;
     }
 
-    function renderEventosEspecialesSection(today) {
+    function renderEventosEspecialesSection() {
       const eventos = Array.isArray(state.data.eventos) ? state.data.eventos : [];
-      const defaultDate = toISODateLocal(today);
 
       return `
         <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70 space-y-3">
           <div class="flex items-center justify-between gap-2">
             <div>
               <h2 class="text-sm sm:text-base font-bold text-slate-900">Recordatorios</h2>
-              <p class="text-xs text-slate-500">Guarda eventos importantes o algo que quieras recordar hoy</p>
+              <p class="text-xs text-slate-500">Notas rápidas para recordar cosas importantes</p>
             </div>
             <button
               type="button"
@@ -1688,33 +1741,18 @@
 
           ${state.showAddEventoForm ? `
             <form onsubmit="addEventoEspecial(event)" class="space-y-2">
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <select
-                  id="evento-tipo"
-                  aria-label="Tipo de recordatorio"
-                  class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-semibold text-slate-800">
-                  <option value="dia">Recordar del día</option>
-                  <option value="especial">Evento especial</option>
-                </select>
-                <input
-                  id="evento-fecha"
-                  type="date"
-                  value="${defaultDate}"
-                  class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900"
-                />
-                <input
-                  id="evento-titulo"
-                  type="text"
-                  required
-                  placeholder="Ej. Cumpleaños, cita, llamar..."
-                  class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400"
-                />
-              </div>
+              <input
+                id="evento-titulo"
+                type="text"
+                required
+                placeholder="Escribe tu nota o recordatorio..."
+                class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400"
+              />
               <div class="flex gap-2">
                 <input
                   id="evento-nota"
                   type="text"
-                  placeholder="Detalle o nota (opcional)"
+                  placeholder="Detalle adicional (opcional)"
                   class="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400"
                 />
                 <button
@@ -1728,32 +1766,23 @@
 
           ${eventos.length > 0 ? `
             <div class="space-y-2 pt-1">
-              ${eventos.map(ev => {
-                const isSpecial = ev.tipo === 'especial';
-                return `
-                  <div class="rounded-2xl p-3 border ${isSpecial ? 'bg-purple-50/70 border-purple-200/80' : 'bg-amber-50/70 border-amber-200/80'} flex items-start justify-between gap-2">
-                    <div class="min-w-0">
-                      <div class="flex items-center gap-1.5 flex-wrap">
-                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isSpecial ? 'bg-purple-100 text-purple-800' : 'bg-amber-100 text-amber-900'}">
-                          ${isSpecial ? 'Evento especial' : 'Recordar del día'}
-                        </span>
-                        ${ev.fecha ? `<span class="text-[11px] font-semibold text-slate-600">${formatShortDateES(ev.fecha)}</span>` : ''}
-                      </div>
-                      <p class="text-xs sm:text-sm font-bold text-slate-900 mt-1">${escapeHTML(ev.titulo)}</p>
-                      ${ev.nota ? `<p class="text-[11px] text-slate-600 mt-0.5">${escapeHTML(ev.nota)}</p>` : ''}
-                    </div>
-                    <button
-                      type="button"
-                      onclick="deleteEventoEspecial('${ev.id}')"
-                      aria-label="Eliminar evento"
-                      class="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0">
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                      </svg>
-                    </button>
+              ${eventos.map(ev => `
+                <div class="rounded-2xl p-3 border bg-amber-50/70 border-amber-200/80 flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <p class="text-xs sm:text-sm font-bold text-slate-900">${escapeHTML(ev.titulo)}</p>
+                    ${ev.nota ? `<p class="text-[11px] text-slate-600 mt-0.5">${escapeHTML(ev.nota)}</p>` : ''}
                   </div>
-                `;
-              }).join('')}
+                  <button
+                    type="button"
+                    onclick="deleteEventoEspecial('${ev.id}')"
+                    aria-label="Eliminar nota"
+                    class="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                </div>
+              `).join('')}
             </div>
           ` : ''}
         </section>
@@ -1772,8 +1801,6 @@
 
     function addEventoEspecial(e) {
       e.preventDefault();
-      const tipo = document.getElementById('evento-tipo')?.value || 'dia';
-      const fecha = document.getElementById('evento-fecha')?.value || toISODateLocal(getTodayDate());
       const titulo = (document.getElementById('evento-titulo')?.value || '').trim();
       const nota = (document.getElementById('evento-nota')?.value || '').trim();
       if (!titulo) return;
@@ -1784,52 +1811,36 @@
 
       state.data.eventos.unshift({
         id: generateId('evt'),
-        tipo,
-        fecha,
         titulo,
         nota
       });
 
       saveState();
       render();
-      showToast(tipo === 'especial' ? 'Evento especial guardado' : 'Recordatorio del día guardado', 'success');
+      showToast('Nota de recordatorio guardada', 'success');
     }
 
     function deleteEventoEspecial(id) {
       state.data.eventos = (state.data.eventos || []).filter(ev => ev.id !== id);
       saveState();
       render();
-      showToast('Recordatorio eliminado', 'info');
+      showToast('Nota eliminada', 'info');
     }
 
     function openEventoModal() {
-      const defaultDate = toISODateLocal(getTodayDate());
       openModal(`
         <div class="p-5 border-b border-slate-100 flex items-center justify-between">
-          <h3 class="text-base font-bold text-slate-900">Nuevo recordatorio / evento</h3>
+          <h3 class="text-base font-bold text-slate-900">Nueva nota de recordatorio</h3>
           <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">✕</button>
         </div>
         <form onsubmit="saveEventoModalForm(event)" class="p-5 space-y-3">
-          <div class="grid grid-cols-2 gap-2.5">
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Tipo</label>
-              <select id="modal-evt-tipo" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-semibold text-slate-800">
-                <option value="dia">Recordar del día</option>
-                <option value="especial">Evento especial</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Fecha</label>
-              <input id="modal-evt-fecha" type="date" value="${defaultDate}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900" />
-            </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nota / Recordatorio</label>
+            <input id="modal-evt-titulo" type="text" required placeholder="Escribe lo que quieres recordar..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Título</label>
-            <input id="modal-evt-titulo" type="text" required placeholder="Ej. Cumpleaños, cita, llamar..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Nota (opcional)</label>
-            <input id="modal-evt-nota" type="text" placeholder="Detalle o recordatorio" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900" />
+            <label class="block text-xs font-bold text-slate-700 mb-1">Detalle (opcional)</label>
+            <input id="modal-evt-nota" type="text" placeholder="Detalle o nota adicional" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900" />
           </div>
           <div class="pt-2 flex gap-2">
             <button type="button" onclick="closeModal()" class="flex-1 py-3 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold">Cancelar</button>
@@ -1841,8 +1852,6 @@
 
     function saveEventoModalForm(e) {
       e.preventDefault();
-      const tipo = document.getElementById('modal-evt-tipo')?.value || 'dia';
-      const fecha = document.getElementById('modal-evt-fecha')?.value || toISODateLocal(getTodayDate());
       const titulo = (document.getElementById('modal-evt-titulo')?.value || '').trim();
       const nota = (document.getElementById('modal-evt-nota')?.value || '').trim();
       if (!titulo) return;
@@ -1852,8 +1861,6 @@
       }
       state.data.eventos.unshift({
         id: generateId('evt'),
-        tipo,
-        fecha,
         titulo,
         nota
       });
@@ -1861,7 +1868,7 @@
       saveState();
       closeModal();
       render();
-      showToast('Recordatorio guardado', 'success');
+      showToast('Nota guardada', 'success');
     }
 
     function openEditTareaModal(id) {
@@ -3477,6 +3484,11 @@
                           <button type="button" onclick="openEditDebitoMovimientoModal('${m.id}')" aria-label="Editar movimiento" class="p-1.5 rounded-xl text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition">
                             ${getEditIconHTML()}
                           </button>
+                          <button type="button" onclick="deleteDebitoMovimiento('${m.id}')" aria-label="Eliminar movimiento" class="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                          </button>
                         </div>
                       </div>
                     `;
@@ -4252,6 +4264,33 @@
       closeModal();
       render();
       showToast('Movimiento actualizado', 'success');
+    }
+
+    function deleteDebitoMovimiento(movId) {
+      const deb = normalizeDebitoAndCash(state.data.debito);
+      const movIndex = deb.movimientos.findIndex(m => m.id === movId);
+      if (movIndex === -1) return;
+
+      const mov = deb.movimientos[movIndex];
+      const monto = Number(mov.monto) || 0;
+      const targetAcc = deb.cuentas.find(a => a.nombre === mov.cuentaNombre) || deb.cuentas[0];
+
+      // Revertir el efecto del movimiento en la cuenta asociada
+      if (targetAcc && monto > 0) {
+        if (mov.tipo === 'abono') {
+          targetAcc.saldo = Math.max(0, Number(((Number(targetAcc.saldo) || 0) - monto).toFixed(2)));
+        } else {
+          targetAcc.saldo = Number(((Number(targetAcc.saldo) || 0) + monto).toFixed(2));
+        }
+      }
+
+      deb.movimientos.splice(movIndex, 1);
+      deb.saldo = Number(deb.cuentas.reduce((sum, a) => sum + (Number(a.saldo) || 0), 0).toFixed(2));
+
+      state.data.debito = deb;
+      saveState();
+      render();
+      showToast('Movimiento eliminado y saldo actualizado', 'info');
     }
 
     function changeSelectedMonth(ym) {
