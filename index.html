@@ -908,6 +908,31 @@
       }, 0);
     }
 
+    /**
+- Calcula el mes ('YYYY-MM') al que corresponde una compra con tarjeta de crédito
+- según su fecha y el día de corte de la tarjeta: si la compra se hace después
+- de la fecha de corte, se carga directamente al siguiente mes.
+     */
+    function resolveTargetMonthForCardPurchase(isoDate, tarjetaNombre, fallbackMonth = getCurrentYearMonth()) {
+      const parsed = parseISODateLocal(isoDate);
+      const baseYear = parsed ? parsed.getFullYear() : parseInt((fallbackMonth || getCurrentYearMonth()).split('-')[0], 10);
+      const baseMonthIndex = parsed ? parsed.getMonth() : (parseInt((fallbackMonth || getCurrentYearMonth()).split('-')[1], 10) - 1);
+      const day = parsed ? parsed.getDate() : getTodayDate().getDate();
+
+      const card = state.data.tarjetas.find(c => c.nombre === tarjetaNombre);
+      if (card && card.diaCorte) {
+        const corte = Math.min(31, Math.max(1, parseInt(card.diaCorte, 10) || 1));
+        const daysInMonth = new Date(baseYear, baseMonthIndex + 1, 0).getDate();
+        const effectiveCorte = Math.min(corte, daysInMonth);
+        if (day > effectiveCorte) {
+          const nextCycle = new Date(baseYear, baseMonthIndex + 1, 1);
+          return `${nextCycle.getFullYear()}-${String(nextCycle.getMonth() + 1).padStart(2, '0')}`;
+        }
+      }
+
+      return `${baseYear}-${String(baseMonthIndex + 1).padStart(2, '0')}`;
+    }
+
     function getEditIconHTML() {
       return `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125" />
@@ -3580,13 +3605,22 @@
                     class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400"
                   />
                 </div>
-                <div class="flex gap-2">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <input
                     id="compra-concepto"
                     type="text"
                     placeholder="Concepto (ej. Súper, gasolina, farmacia)"
-                    class="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400"
+                    class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400"
                   />
+                  <input
+                    id="compra-fecha"
+                    type="date"
+                    value="${toISODateLocal(today)}"
+                    aria-label="Fecha de compra"
+                    class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-800"
+                  />
+                </div>
+                <div class="flex gap-2">
                   <input id="compra-hormiga" type="hidden" value="false" />
                   <button
                     id="compra-hormiga-btn"
@@ -3598,7 +3632,7 @@
                   </button>
                   <button
                     type="submit"
-                    class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs sm:text-sm font-bold transition shrink-0">
+                    class="flex-1 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs sm:text-sm font-bold transition">
                     + Sumar al mes
                   </button>
                 </div>
@@ -3620,7 +3654,7 @@
                             <p class="text-xs sm:text-sm font-semibold text-slate-800 truncate">
                               ${c.esHormiga ? '🐜 ' : ''}${escapeHTML(c.concepto || 'Compra del mes')}
                             </p>
-                            <p class="text-[11px] text-slate-500">${escapeHTML(c.tarjetaNombre || 'General')}</p>
+                            <p class="text-[11px] text-slate-500">${escapeHTML(c.tarjetaNombre || 'General')}${c.fecha ? ` · ${formatShortDateES(c.fecha)}` : ''}</p>
                           </div>
                           <div class="flex items-center gap-1.5 shrink-0">
                             <span class="text-xs sm:text-sm font-bold text-slate-900">${formatMoney(c.monto)}</span>
@@ -4305,14 +4339,17 @@
       const tarjetaNombre = document.getElementById('compra-tarjeta').value;
       const monto = parseFloat(document.getElementById('compra-monto').value);
       const concepto = document.getElementById('compra-concepto').value.trim();
+      const fechaCompra = (document.getElementById('compra-fecha')?.value) || toISODateLocal(getTodayDate());
       const esHormiga = document.getElementById('compra-hormiga')?.value === 'true';
 
       if (isNaN(monto) || monto <= 0) return;
 
+      const targetMonth = resolveTargetMonthForCardPurchase(fechaCompra, tarjetaNombre, state.selectedMonth || getCurrentYearMonth());
+
       state.data.comprasMensuales.unshift({
         id: generateId('cmp'),
-        mes: state.selectedMonth || getCurrentYearMonth(),
-        fecha: toISODateLocal(getTodayDate()),
+        mes: targetMonth,
+        fecha: fechaCompra,
         tarjetaNombre,
         concepto,
         monto,
@@ -4327,7 +4364,13 @@
       syncCardsDebtFromActivity();
       saveState();
       render();
-      showToast('Compra agregada al saldo del mes y disponible actualizado', 'success');
+      const movedNextMonth = targetMonth !== (state.selectedMonth || getCurrentYearMonth());
+      showToast(
+        movedNextMonth
+          ? `Compra posterior al corte: cargada a ${formatYearMonthES(targetMonth)}`
+          : 'Compra agregada al saldo del mes y disponible actualizado',
+        'success'
+      );
     }
 
     function openEditMonthlyPurchaseModal(id) {
@@ -4344,9 +4387,15 @@
             <label class="block text-xs font-bold text-slate-700 mb-1">Concepto</label>
             <input id="edit-cmp-concepto" type="text" value="${escapeHTML(cmp.concepto || '')}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900" />
           </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Monto ($)</label>
-            <input id="edit-cmp-monto" type="number" step="0.01" min="0.01" required value="${Number(cmp.monto) || 0}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900" />
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Monto ($)</label>
+              <input id="edit-cmp-monto" type="number" step="0.01" min="0.01" required value="${Number(cmp.monto) || 0}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Fecha de compra</label>
+              <input id="edit-cmp-fecha" type="date" required value="${escapeHTML(cmp.fecha || toISODateLocal(getTodayDate()))}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900" />
+            </div>
           </div>
           <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 pt-1">
             <input id="edit-cmp-hormiga" type="checkbox" ${cmp.esHormiga ? 'checked' : ''} class="rounded border-slate-300 text-amber-600" />
@@ -4367,6 +4416,7 @@
 
       const nextConcepto = document.getElementById('edit-cmp-concepto').value.trim();
       const nextMonto = Math.max(0.01, parseFloat(document.getElementById('edit-cmp-monto').value) || Number(cmp.monto) || 0);
+      const nextFecha = document.getElementById('edit-cmp-fecha')?.value || cmp.fecha || toISODateLocal(getTodayDate());
       const nextHormiga = Boolean(document.getElementById('edit-cmp-hormiga')?.checked);
 
       const deltaMonto = nextMonto - (Number(cmp.monto) || 0);
@@ -4377,13 +4427,15 @@
 
       cmp.concepto = nextConcepto;
       cmp.monto = nextMonto;
+      cmp.fecha = nextFecha;
+      cmp.mes = resolveTargetMonthForCardPurchase(nextFecha, cmp.tarjetaNombre, cmp.mes || state.selectedMonth);
       cmp.esHormiga = nextHormiga;
 
       syncCardsDebtFromActivity();
       saveState();
       closeModal();
       render();
-      showToast('Compra actualizada', 'success');
+      showToast(`Compra actualizada · Mes asignado: ${formatYearMonthES(cmp.mes)}`, 'success');
     }
 
     function deleteMonthlyPurchase(id) {
